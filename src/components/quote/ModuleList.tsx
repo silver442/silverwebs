@@ -2,7 +2,14 @@
 
 import { useState } from "react";
 import { ArrowUpCircle, Check, ChevronDown, Lock } from "lucide-react";
-import { quoteModules, tiers, type ModuleId, type OptionPrice, type Tier } from "@/data/quoteOptions";
+import { packageById } from "@/data/packages";
+import {
+  modulePrice,
+  quoteModules,
+  type ModuleId,
+  type OptionPrice,
+  type Tier,
+} from "@/data/quoteOptions";
 import { formatMXN } from "@/lib/format";
 import { Collapse } from "@/components/ui/Collapse";
 
@@ -61,15 +68,15 @@ function IncludedModules({ labels }: { labels: string[] }) {
 }
 
 export function ModuleList({ tier, selected, onToggle, onUpgrade }: ModuleListProps) {
-  const included = quoteModules.filter((m) => m.prices[tier].kind === "included");
-  const extras = quoteModules.filter((m) => m.prices[tier].kind !== "included");
+  const included = quoteModules.filter((m) => modulePrice(tier, m).kind === "included");
+  const extras = quoteModules.filter((m) => modulePrice(tier, m).kind !== "included");
 
   return (
     <>
       {included.length > 0 && <IncludedModules labels={included.map((m) => m.label)} />}
       <ul className="divide-y divide-slate-border/50">
         {extras.map((module) => {
-          const price = module.prices[tier];
+          const price = modulePrice(tier, module);
           const isChecked = selected.includes(module.id);
           const isDisabled = price.kind !== "price";
 
@@ -89,7 +96,7 @@ export function ModuleList({ tier, selected, onToggle, onUpgrade }: ModuleListPr
                   className="inline-flex items-center gap-1.5 rounded-lg border border-peach/60 px-3 py-1.5 text-xs font-semibold text-peach transition hover:bg-peach/10"
                 >
                   <ArrowUpCircle className="size-3.5" />
-                  Requiere Paquete {tiers[price.upgradeTo].label} – Subir
+                  Requiere {packageById[price.upgradeTo].name} – Subir
                 </button>
               </li>
             );

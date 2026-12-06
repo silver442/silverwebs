@@ -1,7 +1,8 @@
+import { categoryOf, packageById } from "@/data/packages";
 import {
   frequencies,
+  modulePrice,
   quoteModules,
-  tiers,
   type Frequency,
   type ModuleId,
   type Tier,
@@ -45,17 +46,22 @@ export interface QuoteResult {
 /** Módulos que el cliente puede marcar en este paquete (con precio). */
 export function isSelectable(tier: Tier, id: ModuleId): boolean {
   const option = quoteModules.find((m) => m.id === id);
-  return option?.prices[tier].kind === "price";
+  return option ? modulePrice(tier, option).kind === "price" : false;
 }
 
 export function calculateQuote(input: QuoteInput): QuoteResult {
-  const tier = tiers[input.tier];
+  const pkg = packageById[input.tier];
+  const { depositRate, termMonths, fixedTermLabel } = pkg.financing;
   const lines: QuoteLine[] = [
-    { label: `Paquete ${tier.label} (${tier.subtitle})`, amount: tier.base, included: false },
+    {
+      label: `Paquete ${pkg.name} (${categoryOf(pkg.id).title})`,
+      amount: pkg.price,
+      included: false,
+    },
   ];
 
   if (input.needsDesign) {
-    const design = tier.design;
+    const design = pkg.designPrice;
     lines.push({
       label: "Propuesta de diseño UI/UX",
       amount: design.kind === "price" ? design.amount : 0,
@@ -64,7 +70,7 @@ export function calculateQuote(input: QuoteInput): QuoteResult {
   }
 
   for (const option of quoteModules) {
-    const p = option.prices[input.tier];
+    const p = modulePrice(input.tier, option);
     if (p.kind === "included") {
       lines.push({ label: option.label, amount: 0, included: true });
     } else if (p.kind === "price" && input.modules.includes(option.id)) {
@@ -74,16 +80,16 @@ export function calculateQuote(input: QuoteInput): QuoteResult {
   }
 
   const total = lines.reduce((sum, line) => sum + line.amount, 0);
-  const deposit = Math.round(total * tier.depositRate);
+  const deposit = Math.round(total * depositRate);
   const remaining = total - deposit;
-  const depositPct = Math.round(tier.depositRate * 100);
+  const depositPct = Math.round(depositRate * 100);
 
   const schedule: Payment[] = [
     { n: 0, concept: `Anticipo (${depositPct}%) al iniciar el proyecto`, amount: deposit },
   ];
 
-  // Básico: un solo pago final contra entrega.
-  if (!tier.termMonths) {
+  // Paquetes de arranque: un solo pago final contra entrega.
+  if (!termMonths) {
     schedule.push({
       n: 1,
       concept: `Pago final (${100 - depositPct}%) contra entrega`,
@@ -93,11 +99,11 @@ export function calculateQuote(input: QuoteInput): QuoteResult {
       lines,
       total,
       deposit,
-      depositRate: tier.depositRate,
+      depositRate,
       installments: 1,
       installmentAmount: remaining,
       installmentsExact: true,
-      termLabel: tier.fixedTermLabel ?? "",
+      termLabel: fixedTermLabel ?? "",
       planLabel: `Anticipo ${depositPct}% + pago final ${100 - depositPct}% contra entrega`,
       schedule,
     };
@@ -121,7 +127,7 @@ export function calculateQuote(input: QuoteInput): QuoteResult {
     lines,
     total,
     deposit,
-    depositRate: tier.depositRate,
+    depositRate,
     installments: count,
     installmentAmount: Math.round(remaining / count),
     installmentsExact: extra === 0,

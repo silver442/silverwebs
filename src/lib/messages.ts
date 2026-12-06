@@ -1,4 +1,5 @@
-import { deliveryLines, tiers } from "@/data/quoteOptions";
+import { categoryOf, packageById } from "@/data/packages";
+import { deliveryLines } from "@/data/quoteOptions";
 import { formatMXN } from "@/lib/format";
 import type { QuoteInput, QuoteResult } from "@/lib/quote";
 
@@ -13,7 +14,7 @@ export function buildQuoteMessage(
   result: QuoteResult,
   contact: QuoteContact,
 ): string {
-  const tier = tiers[input.tier];
+  const pkg = packageById[input.tier];
   const extras = result.lines.slice(1);
 
   const lines = [
@@ -22,7 +23,7 @@ export function buildQuoteMessage(
     `Cliente: ${contact.clientName}`,
     `Proyecto / Negocio: ${contact.projectName}`,
     "",
-    `Paquete: ${tier.label} – ${tier.subtitle} (${formatMXN(tier.base)})`,
+    `Paquete: ${pkg.name} – ${categoryOf(pkg.id).title} (${formatMXN(pkg.price)})`,
     `Diseño visual: ${input.needsDesign ? "Necesito propuesta UI/UX" : "Ya tengo diseño/boceto"}`,
     "",
     "Módulos y extras:",

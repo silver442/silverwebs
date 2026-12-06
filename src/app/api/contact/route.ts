@@ -1,5 +1,6 @@
 import { Resend } from "resend";
-import { frequencies, parseTier, tiers, type Frequency, type ModuleId } from "@/data/quoteOptions";
+import { packageById } from "@/data/packages";
+import { frequencies, parseTier, type Frequency, type ModuleId } from "@/data/quoteOptions";
 import { contactEmailHtml, quoteEmailHtml } from "@/lib/email";
 import { calculateQuote, isSelectable, type QuoteInput } from "@/lib/quote";
 import { EMAIL_PATTERN } from "@/lib/sendForm";
@@ -27,7 +28,7 @@ function parseQuoteInput(value: unknown): QuoteInput | null {
     | undefined;
   if (!tier || !frequency || typeof raw.needsDesign !== "boolean") return null;
 
-  const terms = tiers[tier].termMonths;
+  const terms = packageById[tier].financing.termMonths;
   const months = typeof raw.months === "number" ? raw.months : NaN;
   if (terms && !terms.includes(months)) return null;
 

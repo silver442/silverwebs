@@ -8,3 +8,8 @@ const mxn = new Intl.NumberFormat("es-MX", {
 export function formatMXN(amount: number): string {
   return mxn.format(amount);
 }
+
+/** Minúsculas y sin acentos, para búsquedas: "Fotógrafo" → "fotografo". */
+export function normalizeText(value: string): string {
+  return value.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+}

@@ -5,8 +5,8 @@ import { JsonLd } from "@/components/JsonLd";
 import { Portfolio } from "@/components/Portfolio";
 import { Services } from "@/components/Services";
 import { faqs } from "@/data/faq";
-import { packages } from "@/data/packages";
-import { absoluteUrl } from "@/lib/seo";
+import { homePackages } from "@/data/packages";
+import { absoluteUrl, offerJsonLd } from "@/lib/seo";
 
 // Refleja el contenido visible de las secciones FAQ y Servicios (Google exige que coincidan).
 const homeJsonLd = {
@@ -23,18 +23,8 @@ const homeJsonLd = {
     {
       "@type": "OfferCatalog",
       name: "Paquetes de desarrollo web",
-      itemListElement: packages.map((pkg) => ({
-        "@type": "Offer",
-        price: pkg.price,
-        priceCurrency: "MXN",
-        url: absoluteUrl(`/cotizador?plan=${pkg.id}`),
-        itemOffered: {
-          "@type": "Service",
-          name: `${pkg.name}: ${pkg.subtitle}`,
-          description: pkg.features.join(". "),
-          provider: { "@id": absoluteUrl("/#organization") },
-        },
-      })),
+      url: absoluteUrl("/paquetes"),
+      itemListElement: homePackages.map(offerJsonLd),
     },
   ],
 };

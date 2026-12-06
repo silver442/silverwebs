@@ -64,7 +64,8 @@ export function Hero() {
               </span>
             </h1>
             <p className="mt-5 max-w-2xl text-base leading-relaxed text-[#b8c4ea] sm:mt-7 sm:text-xl">
-              Diseño y desarrollo de sitios, tiendas en línea y sistemas personalizados, sin
+              Estudio de desarrollo web en Nuevo León para PyMEs de todo México y el extranjero:
+              sitios, tiendas en línea y sistemas a la medida con React, Next.js y Node.js, sin
               plantillas y con código 100% tuyo.
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:mt-10 sm:flex-row sm:gap-6">
@@ -74,11 +75,11 @@ export function Hero() {
                 <ArrowRight className="size-4 sm:size-5" />
               </Link>
               <Link
-                href="/#portafolio"
+                href="/#proyectos"
                 className="inline-flex items-center justify-center gap-3 rounded-full border-2 border-glow/80 bg-white/[0.02] px-6 py-3 text-sm font-semibold sm:px-8 sm:py-4 sm:text-base text-white shadow-[0_0_24px_-8px] shadow-glow transition duration-200 hover:bg-glow/15 motion-safe:hover:scale-[1.03] motion-safe:active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon-blue"
               >
                 <AppWindow className="size-5 text-[#5b9bff] sm:size-6" />
-                Ver portafolio
+                Ver proyectos
                 <ArrowRight className="size-4 text-[#5b9bff] sm:size-5" />
               </Link>
             </div>

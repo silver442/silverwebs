@@ -2,13 +2,13 @@
 
 import { useMemo, useState } from "react";
 import { ArrowRight, Check, ChevronDown, Info, Palette, Package, Puzzle, Wallet } from "lucide-react";
+import { packageById, packagesByCategory } from "@/data/packages";
 import {
   frequencies,
   hasPhasedDelivery,
+  modulePrice,
   PHASED_DELIVERY_NOTE,
   quoteModules,
-  tierOrder,
-  tiers,
   type Frequency,
   type ModuleId,
   type Tier,
@@ -21,6 +21,7 @@ import { DeliveryTimeline } from "./DeliveryTimeline";
 import { ModuleList } from "./ModuleList";
 import { QuoteSummary, SUMMARY_ID } from "./QuoteSummary";
 
+const DEFAULT_TIER: Tier = "autoadministrable";
 const DEFAULT_MONTHS = 4;
 const LAST_STEP = 4;
 
@@ -114,11 +115,16 @@ function ChoiceCard({
   onClick,
   title,
   detail,
+  note,
+  badge,
 }: {
   selected: boolean;
   onClick: () => void;
   title: string;
   detail: string;
+  /** Resumen corto bajo el precio. */
+  note?: string;
+  badge?: string;
 }) {
   return (
     <button
@@ -133,8 +139,16 @@ function ChoiceCard({
       }`}
     >
       {selected && <Check className="absolute right-3 top-3 size-4 text-peach" />}
-      <span className="pr-6 font-semibold text-white">{title}</span>
+      <span className="pr-6 font-semibold text-white">
+        {title}
+        {badge && (
+          <span className="ml-2 rounded-full bg-peach px-2 py-0.5 align-middle text-[10px] font-bold uppercase text-obsidian">
+            {badge}
+          </span>
+        )}
+      </span>
       <span className="mt-1 text-sm text-peach">{detail}</span>
+      {note && <span className="mt-1 text-xs leading-snug text-slate-400">{note}</span>}
     </button>
   );
 }
@@ -143,20 +157,22 @@ const selectClass =
   "w-full rounded-lg border border-slate-border bg-obsidian px-3 py-2.5 text-sm text-slate-100 focus:border-neon-blue focus:outline-none";
 
 function monthsFor(tier: Tier, current: number): number {
-  const terms = tiers[tier].termMonths;
+  const terms = packageById[tier].financing.termMonths;
   return terms && !terms.includes(current) ? terms[0] : current;
 }
 
 export function QuoteCalculator({ initialTier }: { initialTier?: Tier }) {
-  const [tier, setTier] = useState<Tier>(initialTier ?? "negocio");
+  const [tier, setTier] = useState<Tier>(initialTier ?? DEFAULT_TIER);
   const [needsDesign, setNeedsDesign] = useState(false);
   const [modules, setModules] = useState<ModuleId[]>([]);
-  const [months, setMonths] = useState(() => monthsFor(initialTier ?? "negocio", DEFAULT_MONTHS));
+  const [months, setMonths] = useState(() => monthsFor(initialTier ?? DEFAULT_TIER, DEFAULT_MONTHS));
   const [frequency, setFrequency] = useState<Frequency>("quincenal");
   // Si el paquete llega preseleccionado por URL, se empieza en el paso 2.
   const [openStep, setOpenStep] = useState<number | null>(initialTier ? 2 : 1);
 
-  const tierConfig = tiers[tier];
+  const pkg = packageById[tier];
+  const { depositRate, termMonths, fixedTermLabel } = pkg.financing;
+  const depositPct = Math.round(depositRate * 100);
 
   const changeTier = (next: Tier) => {
     setTier(next);
@@ -188,25 +204,25 @@ export function QuoteCalculator({ initialTier }: { initialTier?: Tier }) {
   );
   const result = useMemo(() => calculateQuote(input), [input]);
 
-  const design = tierConfig.design;
+  const design = pkg.designPrice;
   const designDetail =
     design.kind === "price" ? `+${formatMXN(design.amount)}` : "Incluido ($0)";
 
   const modulesTotal = quoteModules.reduce((sum, m) => {
-    const p = m.prices[tier];
+    const p = modulePrice(tier, m);
     return p.kind === "price" && modules.includes(m.id) ? sum + p.amount : sum;
   }, 0);
 
   const summaries = {
-    tier: `Paquete ${tierConfig.label} (${formatMXN(tierConfig.base)})`,
+    tier: `${pkg.name} (${pkg.priceLabel})`,
     design: needsDesign ? `Propuesta UI/UX (${designDetail})` : "Ya tengo diseño (+$0)",
     modules:
       modules.length === 0
         ? "Sin módulos extra"
         : `${modules.length} ${modules.length === 1 ? "módulo" : "módulos"} (+${formatMXN(modulesTotal)})`,
-    payment: tierConfig.termMonths
+    payment: termMonths
       ? `${months} ${months === 1 ? "mes" : "meses"} · ${frequencies[frequency].label}`
-      : `${tierConfig.fixedTermLabel} · 40% / 60%`,
+      : `${fixedTermLabel} · ${depositPct}% / ${100 - depositPct}%`,
   };
 
   const stepProps = (n: number) => ({
@@ -235,18 +251,28 @@ export function QuoteCalculator({ initialTier }: { initialTier?: Tier }) {
               title="Nivel de paquete base"
               summary={summaries.tier}
             >
-              <div role="radiogroup" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {tierOrder.map((id) => (
-                  <ChoiceCard
-                    key={id}
-                    selected={tier === id}
-                    onClick={() => changeTier(id)}
-                    title={tiers[id].label}
-                    detail={formatMXN(tiers[id].base)}
-                  />
+              <div role="radiogroup" aria-label="Paquete base" className="space-y-4">
+                {packagesByCategory.map((category) => (
+                  <div key={category.id}>
+                    <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-mauve">
+                      {category.title}
+                    </p>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      {category.packages.map((option) => (
+                        <ChoiceCard
+                          key={option.id}
+                          selected={tier === option.id}
+                          onClick={() => changeTier(option.id)}
+                          title={option.name}
+                          detail={`${option.priceLabel} MXN`}
+                          note={option.tagline}
+                          badge={option.popular ? "Popular" : undefined}
+                        />
+                      ))}
+                    </div>
+                  </div>
                 ))}
               </div>
-              <p className="mt-3 text-sm text-mauve">{tierConfig.subtitle}</p>
             </AccordionStep>
 
             <AccordionStep
@@ -292,7 +318,7 @@ export function QuoteCalculator({ initialTier }: { initialTier?: Tier }) {
               summary={summaries.payment}
             >
               <DeliveryTimeline tier={tier} className="mb-4" />
-              {tierConfig.termMonths ? (
+              {termMonths ? (
                 <div className="grid gap-4 sm:grid-cols-2">
                   <label className="text-sm text-slate-300">
                     Plazo de financiamiento
@@ -301,7 +327,7 @@ export function QuoteCalculator({ initialTier }: { initialTier?: Tier }) {
                       value={months}
                       onChange={(e) => setMonths(Number(e.target.value))}
                     >
-                      {tierConfig.termMonths.map((m) => (
+                      {termMonths.map((m) => (
                         <option key={m} value={m}>
                           {m} {m === 1 ? "mes" : "meses"}
                         </option>
@@ -323,15 +349,15 @@ export function QuoteCalculator({ initialTier }: { initialTier?: Tier }) {
                     </select>
                   </label>
                   <p className="text-sm text-slate-400 sm:col-span-2">
-                    Anticipo del {Math.round(tierConfig.depositRate * 100)}% y el saldo en cuotas{" "}
+                    Anticipo del {depositPct}% y el saldo en cuotas{" "}
                     {frequencies[frequency].label.toLowerCase()}es. El plazo de financiamiento
                     define el monto de cada cuota.
                   </p>
                 </div>
               ) : (
                 <p className="text-sm text-slate-300">
-                  Plazo fijo de <strong className="text-white">{tierConfig.fixedTermLabel}</strong>.
-                  Anticipo del 40% y un pago final del 60% contra entrega.
+                  Plazo fijo de <strong className="text-white">{fixedTermLabel}</strong>.
+                  Anticipo del {depositPct}% y un pago final del {100 - depositPct}% contra entrega.
                 </p>
               )}
               {hasPhasedDelivery(tier) && (
