@@ -5,6 +5,8 @@ const nextConfig: NextConfig = {
   // AGENTS.md vive fuera del proyecto (carpeta superior); evita que `next dev` lo regenere aquí.
   agentRules: false,
   cacheComponents: true,
+  // Cloudflare Workers (plan Free) no incluye el optimizador de imágenes de Next.
+  images: { unoptimized: true },
   partialPrefetching: true,
   experimental: {
     agentUpgrade: "security",

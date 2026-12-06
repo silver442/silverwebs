@@ -1,12 +1,14 @@
+/** Dominio de producción; cualquier otra URL se trata como preview o local. */
+export const PRODUCTION_URL = "https://silverwebs.dev";
+
 /**
  * URL pública del sitio. Acepta el valor con o sin protocolo y, si falta,
  * usa el dominio oficial (o localhost en desarrollo).
  */
 function resolveSiteUrl(): string {
-  const raw =
-    process.env.NEXT_PUBLIC_SITE_URL?.trim() || process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
+  const raw = process.env.NEXT_PUBLIC_SITE_URL?.trim();
   if (!raw) {
-    return process.env.NODE_ENV === "development" ? "http://localhost:3000" : "https://silverwebs.dev";
+    return process.env.NODE_ENV === "development" ? "http://localhost:3000" : PRODUCTION_URL;
   }
   const withProtocol = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
   return withProtocol.replace(/\/+$/, "");
