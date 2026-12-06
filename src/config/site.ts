@@ -18,7 +18,7 @@ export const siteConfig = {
   name: "SilverWebs",
   owner: "Silvestre",
   description:
-    "Desarrollo web full-stack a la medida: landing pages, e-commerce, sistemas de reservas y plataformas web sin plantillas ni comisiones ocultas.",
+    "Estudio de desarrollo web en Nuevo León con atención nacional e internacional: sitios, e-commerce, sistemas de reservas y plataformas a la medida para PyMEs, con código 100% tuyo y sin comisiones ocultas.",
   url: resolveSiteUrl(),
   whatsappNumber: process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? "",
   logo: "/images/bannerSilverWebs.png",
@@ -30,9 +30,8 @@ export const siteConfig = {
 } as const;
 
 export const navLinks = [
-  { label: "Servicios", href: "/#servicios" },
-  { label: "Portafolio", href: "/#portafolio" },
-  { label: "Cotizador", href: "/cotizador" },
+  { label: "Servicios", href: "/servicios" },
+  { label: "Paquetes", href: "/paquetes" },
   { label: "FAQ", href: "/#faq" },
   { label: "Contacto", href: "/#contacto" },
 ] as const;

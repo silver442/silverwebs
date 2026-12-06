@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { siteConfig } from "@/config/site";
-import { maintenanceFee } from "@/data/packages";
+import { maintenanceFee, packages } from "@/data/packages";
 import { PHASED_DELIVERY_NOTE } from "@/data/quoteOptions";
 import { formatMXN } from "@/lib/format";
 import { JsonLd } from "@/components/JsonLd";
@@ -50,21 +50,18 @@ export default function TerminosPage() {
 
         <h2>3. Anticipos y forma de pago</h2>
         <ul>
-          <li>
-            <strong>Paquete Básico:</strong> 40% de anticipo al iniciar y 60% contra entrega.
-          </li>
-          <li>
-            <strong>Paquete Profesional:</strong> 20% de anticipo y el saldo en pagos semanales,
-            quincenales o mensuales en un plazo de 1 a 3 meses.
-          </li>
-          <li>
-            <strong>Paquete Negocio:</strong> 20% de anticipo y el saldo en pagos semanales,
-            quincenales o mensuales en un plazo de 2 a 6 meses.
-          </li>
-          <li>
-            <strong>Paquete Avanzado:</strong> 25% de anticipo y el saldo en pagos semanales,
-            quincenales o mensuales en un plazo de 3 a 12 meses.
-          </li>
+          {packages.map(({ id, name, financing }) => {
+            const pct = Math.round(financing.depositRate * 100);
+            const terms = financing.termMonths;
+            return (
+              <li key={id}>
+                <strong>Paquete {name}:</strong>{" "}
+                {terms
+                  ? `${pct}% de anticipo y el saldo en pagos semanales, quincenales o mensuales en un plazo de ${terms[0]} a ${terms[terms.length - 1]} meses.`
+                  : `${pct}% de anticipo al iniciar y ${100 - pct}% contra entrega.`}
+              </li>
+            );
+          })}
         </ul>
         <p>
           El anticipo no es reembolsable una vez iniciado el trabajo. Un retraso mayor a 15 días en
@@ -78,12 +75,18 @@ export default function TerminosPage() {
           revisiones adicionales o los retrasos en la entrega de información por parte del Cliente
           pueden modificar la fecha de entrega.
         </p>
-        <p>
-          El paquete Básico se entrega en 2 a 7 días y el Profesional en 3 semanas. En los paquetes
-          Negocio y Avanzado la entrega es por fases: la versión funcional queda en línea en ~4
-          semanas (Negocio) o en 4 a 6 semanas (Avanzado), y el desarrollo completo toma un mínimo
-          de 2 y 3 meses, respectivamente. {PHASED_DELIVERY_NOTE}
-        </p>
+        <p>Tiempos estimados de entrega por paquete:</p>
+        <ul>
+          {packages.map(({ id, name, delivery }) => (
+            <li key={id}>
+              <strong>{name}:</strong>{" "}
+              {delivery.launch
+                ? `versión funcional en ${delivery.launch} y desarrollo completo en ${delivery.full}.`
+                : `${delivery.full}.`}
+            </li>
+          ))}
+        </ul>
+        <p>{PHASED_DELIVERY_NOTE}</p>
 
         <h2>5. Obligaciones del Cliente</h2>
         <ul>

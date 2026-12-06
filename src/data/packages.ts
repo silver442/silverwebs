@@ -1,96 +1,323 @@
-import { tiers, type Delivery, type Tier } from "@/data/quoteOptions";
+import type { ModuleId, OptionPrice } from "@/data/quoteOptions";
+
+export type PackageId =
+  | "basico"
+  | "inicial"
+  | "presencia-pro"
+  | "negocio-dinamico"
+  | "autoadministrable"
+  | "ecommerce-reservas"
+  | "plataforma-avanzada"
+  | "enterprise";
+
+export type PackageCategory = "arranque" | "pymes" | "plataformas";
+
+export interface CategoryInfo {
+  id: PackageCategory;
+  label: string;
+  title: string;
+  priceRange: string;
+  /** Para qué tipo de cliente es el bloque. */
+  description: string;
+}
+
+export const categories: CategoryInfo[] = [
+  {
+    id: "arranque",
+    label: "Arranque",
+    title: "Arranque y Presencia Digital",
+    priceRange: "$500–$1,750",
+    description:
+      "Para emprendedores, profesionistas y negocios que necesitan aparecer en internet rápido, con un sitio profesional y a bajo costo.",
+  },
+  {
+    id: "pymes",
+    label: "PyMEs",
+    title: "Crecimiento para PyMEs",
+    priceRange: "$3,800–$15,000",
+    description:
+      "Para comercios, catálogos, consultorios y servicios profesionales que quieren vender, recibir citas y administrar su sitio sin depender de nadie.",
+  },
+  {
+    id: "plataformas",
+    label: "Plataformas",
+    title: "Plataformas y Software a la Medida",
+    priceRange: "$25,000+",
+    description:
+      "Para empresas que necesitan usuarios con roles, app instalable, inteligencia artificial, integraciones complejas o servidor dedicado.",
+  },
+];
+
+export interface Delivery {
+  /** Versión funcional en línea (solo paquetes con entrega por fases). */
+  launch?: string;
+  /** Entrega completa / desarrollo completo. */
+  full: string;
+}
+
+export interface Financing {
+  depositRate: number;
+  /** Plazos de financiamiento en meses; null = 2 pagos (anticipo + pago contra entrega). */
+  termMonths: number[] | null;
+  fixedTermLabel?: string;
+}
 
 export interface ServicePackage {
-  id: Tier;
+  id: PackageId;
+  tier: number;
+  category: PackageCategory;
   name: string;
-  subtitle: string;
+  /** Resumen de una línea (cotizador). */
+  tagline: string;
   price: number;
+  /** "+" cuando el precio es un mínimo. */
+  priceSuffix?: string;
+  priceLabel: string;
+  featuredOnHome: boolean;
+  popular?: boolean;
   delivery: Delivery;
+  deliverySummary: string;
   payment: string;
-  featured?: boolean;
-  termNote?: boolean;
+  financing: Financing;
+  /** Precio de la propuesta de diseño UI/UX en este paquete. */
+  designPrice: OptionPrice;
   features: string[];
   /** Lo que el paquete no incluye, para dejar claro el límite. */
   limit?: string;
+  /** Módulos del cotizador que ya vienen incluidos ($0). */
+  includedModuleIds: ModuleId[];
 }
 
 export const TERM_NOTE =
   "El plazo elegido define el monto de tus cuotas; los tiempos de entrega se indican en cada paquete.";
 
+// Módulos incluidos, acumulados nivel a nivel ("Todo lo del anterior +").
+const INICIAL: ModuleId[] = ["dominio"];
+const PRESENCIA_PRO: ModuleId[] = [...INICIAL, "seo", "formulario"];
+const NEGOCIO_DINAMICO: ModuleId[] = [...PRESENCIA_PRO, "zoho"];
+const AUTOADMINISTRABLE: ModuleId[] = [...NEGOCIO_DINAMICO, "panel", "seoAvanzado"];
+const ECOMMERCE: ModuleId[] = [...AUTOADMINISTRABLE, "tienda", "pagos"];
+const PLATAFORMA: ModuleId[] = [...ECOMMERCE, "login", "pwa", "chat", "animaciones"];
+const ENTERPRISE: ModuleId[] = [...PLATAFORMA, "api"];
+
+const twoPayments = (deliveryLabel: string): Financing => ({
+  depositRate: 0.4,
+  termMonths: null,
+  fixedTermLabel: deliveryLabel,
+});
+
+const TWO_PAYMENTS_TEXT = "2 pagos: 40% anticipo / 60% al entregar";
+
 export const packages: ServicePackage[] = [
   {
     id: "basico",
-    name: "Básico",
-    subtitle: "Presencia Web",
-    price: tiers.basico.base,
-    delivery: tiers.basico.delivery,
-    payment: "2 pagos: 40% anticipo / 60% al finalizar",
+    tier: 1,
+    category: "arranque",
+    name: "Básico / Portafolio",
+    tagline: "Sitio de 1 a 7 secciones con subdominio gratuito",
+    price: 500,
+    priceLabel: "$500",
+    featuredOnHome: false,
+    delivery: { full: "2 a 5 días" },
+    deliverySummary: "2 a 5 días",
+    payment: TWO_PAYMENTS_TEXT,
+    financing: twoPayments("2 a 5 días"),
+    designPrice: { kind: "price", amount: 400 },
     features: [
-      "Sitio multipágina o de 4 a 5 secciones estáticas (Inicio, Servicios, Galería, Acerca de, Contacto)",
+      "Sitio multipágina de 1 a 7 vistas o secciones",
+      "Enlaces a redes sociales y WhatsApp",
       "Diseño 100% responsivo",
-      "Alojado en Vercel/Netlify (hosting gratuito)",
-      "Entrega de código en GitHub",
-      "Subdominio por defecto",
-      "Hasta 2 rondas de revisión",
+      "Subdominio gratuito",
+      "Código en GitHub de tu propiedad",
     ],
-    limit: "No incluye SEO, dominio personalizado ni panel autoadministrable.",
+    limit: "Sin dominio propio ni SEO técnico.",
+    includedModuleIds: [],
   },
   {
-    id: "profesional",
-    name: "Profesional",
-    subtitle: "Web Autoadministrable",
-    price: tiers.profesional.base,
-    delivery: tiers.profesional.delivery,
-    payment:
-      "20% anticipo ($1,500) y $6,000 en cuotas semanales, quincenales o mensuales de 1 a 3 meses",
-    termNote: true,
+    id: "inicial",
+    tier: 2,
+    category: "arranque",
+    name: "Inicial + Dominio",
+    tagline: "Hasta 10 secciones con dominio .com y SSL",
+    price: 850,
+    priceLabel: "$850",
+    featuredOnHome: false,
+    delivery: { full: "3 a 5 días" },
+    deliverySummary: "3 a 5 días",
+    payment: TWO_PAYMENTS_TEXT,
+    financing: twoPayments("3 a 5 días"),
+    designPrice: { kind: "price", amount: 400 },
     features: [
       "Todo lo del Básico",
-      "Panel ligero autoadministrable: edita precios, textos e imágenes sin depender de soporte técnico",
-      "SEO incluido",
-      "Botón de WhatsApp integrado",
+      "De 1 a 10 páginas o secciones",
       "Dominio .com incluido por 1 año",
-      "Revisiones semanales",
+      "Certificado SSL (candado de seguridad)",
+      "Configuración DNS completa",
     ],
-    limit: "Sin captura ni login de usuarios/clientes finales (solo acceso del dueño para editar contenido).",
+    includedModuleIds: INICIAL,
   },
   {
-    id: "negocio",
-    name: "Negocio",
-    subtitle: "Web Interactiva con BBDD: E-commerce o Reservas",
-    price: tiers.negocio.base,
-    delivery: tiers.negocio.delivery,
-    payment: "20% anticipo ($4,000) y el resto en cuotas de 2 a 6 meses",
-    featured: true,
-    termNote: true,
+    id: "presencia-pro",
+    tier: 3,
+    category: "arranque",
+    name: "Presencia Web Pro",
+    tagline: "Hasta 20 secciones, SEO técnico, Analytics y formulario",
+    price: 1750,
+    priceLabel: "$1,750",
+    featuredOnHome: false,
+    delivery: { full: "5 a 7 días" },
+    deliverySummary: "5 a 7 días",
+    payment: TWO_PAYMENTS_TEXT,
+    financing: twoPayments("5 a 7 días"),
+    designPrice: { kind: "price", amount: 600 },
     features: [
-      "Todo lo del Profesional",
-      "Captura y login de usuarios/clientes",
-      "Base de datos completa",
-      "Panel de administración de pedidos o citas",
-      "Catálogo interactivo / reservas",
-      "SEO estándar",
+      "Todo lo del Inicial + Dominio",
+      "De 1 a 15 páginas o secciones (hasta 20)",
+      "SEO técnico básico",
+      "Google Analytics",
+      "Formulario funcional a tu correo con protección anti-spam (Resend + reCAPTCHA)",
     ],
+    includedModuleIds: PRESENCIA_PRO,
   },
   {
-    id: "avanzado",
-    name: "Avanzado",
-    subtitle: "Plataforma Web a la Medida",
-    price: tiers.avanzado.base,
-    delivery: tiers.avanzado.delivery,
-    payment: "25% anticipo ($12,000) y el resto en cuotas de 3 a 12 meses",
-    termNote: true,
+    id: "negocio-dinamico",
+    tier: 4,
+    category: "pymes",
+    name: "Negocio Dinámico",
+    tagline: "Correo corporativo, blog o catálogo editable",
+    price: 3800,
+    priceLabel: "$3,800",
+    featuredOnHome: true,
+    delivery: { full: "1 a 2 semanas" },
+    deliverySummary: "1 a 2 semanas",
+    payment: "20% anticipo y el resto en cuotas de 1 a 2 meses",
+    financing: { depositRate: 0.2, termMonths: [1, 2] },
+    designPrice: { kind: "price", amount: 800 },
     features: [
-      "Todo lo del Negocio",
-      "Login multi-rol",
-      "Panel administrativo personalizado (Dashboard)",
-      "Carrito de compras o reservas complejas",
-      "Pasarela de pagos integrada",
-      "SEO avanzado",
-      "Integraciones a medida",
+      "Todo lo de Presencia Web Pro",
+      "Optimización avanzada de imágenes",
+      "Correo corporativo profesional (Zoho Mail)",
+      "Blog o catálogo simple editable",
+      "Dominio .com, SSL, SEO técnico y formulario anti-spam",
     ],
+    includedModuleIds: NEGOCIO_DINAMICO,
+  },
+  {
+    id: "autoadministrable",
+    tier: 5,
+    category: "pymes",
+    name: "Autoadministrable",
+    tagline: "Panel propio para editar contenidos, precios y productos",
+    price: 8000,
+    priceLabel: "$8,000",
+    featuredOnHome: true,
+    popular: true,
+    delivery: { full: "~3 semanas" },
+    deliverySummary: "~3 semanas",
+    payment: "20% anticipo y el resto en cuotas de 1 a 3 meses",
+    financing: { depositRate: 0.2, termMonths: [1, 2, 3] },
+    designPrice: { kind: "price", amount: 800 },
+    features: [
+      "Todo lo de Negocio Dinámico",
+      "Panel administrativo propio: gestiona contenidos, precios y productos sin depender de soporte",
+      "SEO técnico avanzado",
+      "Correo corporativo (Zoho Mail) y blog o catálogo editable",
+      "Dominio .com, SSL y formulario anti-spam",
+    ],
+    limit: "Sin cuentas ni login de usuarios finales (solo acceso del dueño para editar contenido).",
+    includedModuleIds: AUTOADMINISTRABLE,
+  },
+  {
+    id: "ecommerce-reservas",
+    tier: 6,
+    category: "pymes",
+    name: "E-commerce / Reservas",
+    tagline: "Carrito o citas en línea con pasarela de pagos",
+    price: 15000,
+    priceLabel: "$15,000",
+    featuredOnHome: true,
+    delivery: { launch: "3 a 4 semanas", full: "~2 meses" },
+    deliverySummary: "En línea en 3 a 4 semanas",
+    payment: "20% anticipo y el resto en cuotas de 2 a 6 meses",
+    financing: { depositRate: 0.2, termMonths: [2, 3, 4, 5, 6] },
+    designPrice: { kind: "price", amount: 1500 },
+    features: [
+      "Todo lo del Autoadministrable",
+      "Catálogo interactivo",
+      "Carrito de compras o sistema de citas",
+      "Pasarela de pagos integrada (Stripe / Mercado Pago)",
+      "Notificaciones automáticas",
+      "Panel administrativo y SEO técnico avanzado",
+    ],
+    includedModuleIds: ECOMMERCE,
+  },
+  {
+    id: "plataforma-avanzada",
+    tier: 7,
+    category: "plataformas",
+    name: "Plataforma Avanzada",
+    tagline: "Login de usuarios, roles, PWA y asistente con IA",
+    price: 25000,
+    priceLabel: "$25,000",
+    featuredOnHome: false,
+    delivery: { launch: "3 a 4 semanas", full: "2 meses" },
+    deliverySummary: "En línea en 3 a 4 semanas",
+    payment: "20% anticipo y el resto en cuotas de 2 a 6 meses",
+    financing: { depositRate: 0.2, termMonths: [2, 3, 4, 5, 6] },
+    designPrice: { kind: "price", amount: 1500 },
+    features: [
+      "Todo lo de E-commerce / Reservas",
+      "Inicio de sesión de usuarios (Google / OAuth)",
+      "Roles múltiples",
+      "Versión instalable tipo app móvil (PWA)",
+      "Chat interno o asistente con IA",
+    ],
+    includedModuleIds: PLATAFORMA,
+  },
+  {
+    id: "enterprise",
+    tier: 8,
+    category: "plataformas",
+    name: "Enterprise / VPS Dedicado",
+    tagline: "Sistema a la medida con integraciones y servidor dedicado",
+    price: 48000,
+    priceSuffix: "+",
+    priceLabel: "$48,000+",
+    featuredOnHome: false,
+    delivery: { launch: "4 a 6 semanas", full: "2 a 3 meses" },
+    deliverySummary: "Primera versión en 4 a 6 semanas",
+    payment: "25% anticipo y el resto en cuotas de 3 a 12 meses",
+    financing: { depositRate: 0.25, termMonths: [3, 4, 6, 9, 12] },
+    designPrice: { kind: "included" },
+    features: [
+      "Todo lo de Plataforma Avanzada",
+      "Sistema web a la medida de alto rendimiento",
+      "Integraciones API complejas (CRM, ERP, servicios externos)",
+      "Despliegue en servidor privado dedicado (VPS)",
+      "Propuesta de diseño UI/UX incluida",
+    ],
+    includedModuleIds: ENTERPRISE,
   },
 ];
+
+export const packageById = Object.fromEntries(packages.map((pkg) => [pkg.id, pkg])) as Record<
+  PackageId,
+  ServicePackage
+>;
+
+export const packageOrder: PackageId[] = packages.map((pkg) => pkg.id);
+
+/** Paquetes que se muestran en la sección de Servicios del Home. */
+export const homePackages = packages.filter((pkg) => pkg.featuredOnHome);
+
+export const packagesByCategory = categories.map((category) => ({
+  ...category,
+  packages: packages.filter((pkg) => pkg.category === category.id),
+}));
+
+export function categoryOf(id: PackageId): CategoryInfo {
+  return categories.find((c) => c.id === packageById[id].category)!;
+}
 
 export const maintenanceFee = {
   name: "Mantenimiento, Ajustes y Actualizaciones",

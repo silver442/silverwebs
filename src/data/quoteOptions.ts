@@ -1,4 +1,6 @@
-export type Tier = "basico" | "profesional" | "negocio" | "avanzado";
+import { packageById, packageOrder, type PackageId } from "@/data/packages";
+
+export type Tier = PackageId;
 export type Frequency = "semanal" | "quincenal" | "mensual";
 
 export type OptionPrice =
@@ -8,90 +10,26 @@ export type OptionPrice =
   | { kind: "locked"; upgradeTo: Tier }
   | { kind: "unavailable" };
 
-export interface Delivery {
-  /** Versión funcional en línea (solo paquetes con entrega por fases). */
-  launch?: string;
-  /** Entrega completa / desarrollo completo. */
-  full: string;
-}
-
-export interface TierConfig {
-  id: Tier;
-  label: string;
-  subtitle: string;
-  base: number;
-  depositRate: number;
-  /** Plazos de financiamiento en meses; null = plazo fijo corto (Básico). */
-  termMonths: number[] | null;
-  fixedTermLabel?: string;
-  delivery: Delivery;
-  design: OptionPrice;
-}
-
-export const tiers: Record<Tier, TierConfig> = {
-  basico: {
-    id: "basico",
-    label: "Básico",
-    subtitle: "Presencia Web",
-    base: 500,
-    depositRate: 0.4,
-    termMonths: null,
-    fixedTermLabel: "2 a 7 días",
-    delivery: { full: "2 a 7 días" },
-    design: { kind: "price", amount: 400 },
-  },
-  profesional: {
-    id: "profesional",
-    label: "Profesional",
-    subtitle: "Web Autoadministrable",
-    base: 7500,
-    depositRate: 0.2,
-    termMonths: [1, 2, 3],
-    delivery: { full: "3 semanas" },
-    design: { kind: "price", amount: 800 },
-  },
-  negocio: {
-    id: "negocio",
-    label: "Negocio",
-    subtitle: "Web Interactiva con BBDD: E-commerce o Reservas",
-    base: 20000,
-    depositRate: 0.2,
-    termMonths: [2, 3, 4, 5, 6],
-    delivery: { launch: "~4 semanas", full: "mín. 2 meses (panel admin y módulos internos)" },
-    design: { kind: "price", amount: 1500 },
-  },
-  avanzado: {
-    id: "avanzado",
-    label: "Avanzado",
-    subtitle: "Plataforma Web a la Medida",
-    base: 48000,
-    depositRate: 0.25,
-    termMonths: [3, 4, 6, 9, 12],
-    delivery: {
-      launch: "4 a 6 semanas",
-      full: "mín. 3 meses (dashboard, integraciones y pulido)",
-    },
-    design: { kind: "included" },
-  },
-};
-
-export const tierOrder: Tier[] = ["basico", "profesional", "negocio", "avanzado"];
-
 /** Valores antiguos de `?plan=` que siguen funcionando. */
-export const legacyTiers: Record<string, Tier> = { medio: "negocio" };
+export const legacyTiers: Record<string, Tier> = {
+  profesional: "autoadministrable",
+  negocio: "ecommerce-reservas",
+  medio: "ecommerce-reservas",
+  avanzado: "enterprise",
+};
 
 export function parseTier(value: unknown): Tier | undefined {
   if (typeof value !== "string") return undefined;
-  return tierOrder.find((id) => id === value) ?? legacyTiers[value];
+  return packageOrder.find((id) => id === value) ?? legacyTiers[value];
 }
 
 export function hasPhasedDelivery(tier: Tier): boolean {
-  return Boolean(tiers[tier].delivery.launch);
+  return Boolean(packageById[tier].delivery.launch);
 }
 
 /** Líneas "etiqueta: valor" de los tiempos de entrega, para correo y WhatsApp. */
 export function deliveryLines(tier: Tier): [string, string][] {
-  const { launch, full } = tiers[tier].delivery;
+  const { launch, full } = packageById[tier].delivery;
   return launch
     ? [
         ["Entrega funcional", launch],
@@ -101,7 +39,7 @@ export function deliveryLines(tier: Tier): [string, string][] {
 }
 
 export const PHASED_DELIVERY_NOTE =
-  "En proyectos Negocio y Avanzado trabajamos por fases: en las primeras semanas verás tu plataforma operando en línea mientras continuamos construyendo y puliendo el panel de administración, pasarela de pagos y módulos internos hasta completar el proyecto. La transferencia total del repositorio en GitHub y control del dominio se entrega al liquidar el 100% del plan de financiamiento.";
+  "En los paquetes E-commerce / Reservas, Plataforma Avanzada y Enterprise trabajamos por fases: en las primeras semanas verás tu plataforma operando en línea mientras continuamos construyendo y puliendo el panel de administración, pasarela de pagos y módulos internos hasta completar el proyecto. La transferencia total del repositorio en GitHub y control del dominio se entrega al liquidar el 100% del plan de financiamiento.";
 
 export const frequencies: Record<
   Frequency,
@@ -115,161 +53,154 @@ export const frequencies: Record<
 export type ModuleId =
   | "dominio"
   | "seo"
-  | "whatsapp"
+  | "formulario"
+  | "zoho"
   | "panel"
-  | "animaciones"
-  | "login"
-  | "admin"
-  | "pagos"
-  | "reservas"
   | "seoAvanzado"
-  | "multilenguaje"
+  | "tienda"
+  | "pagos"
+  | "login"
+  | "pwa"
   | "chat"
   | "api"
-  | "cfdi"
-  | "pwa";
+  | "animaciones"
+  | "multilenguaje"
+  | "cfdi";
 
 export interface QuoteModule {
   id: ModuleId;
   label: string;
-  prices: Record<Tier, OptionPrice>;
+  /**
+   * Precio en los paquetes que no lo incluyen. Si el paquete lo lista en `includedModuleIds`
+   * es "Incluido ($0)"; si no aparece aquí, "No disponible".
+   */
+  prices: Partial<Record<Tier, OptionPrice>>;
 }
 
-const included = { kind: "included" } as const;
-const unavailable = { kind: "unavailable" } as const;
 const locked = (upgradeTo: Tier) => ({ kind: "locked", upgradeTo }) as const;
 const price = (amount: number, note?: string) =>
   ({ kind: "price", amount, note }) as const;
 
+/** El mismo precio en varios paquetes. */
+function same(tiers: Tier[], value: OptionPrice): Partial<Record<Tier, OptionPrice>> {
+  return Object.fromEntries(tiers.map((t) => [t, value]));
+}
+
 export const quoteModules: QuoteModule[] = [
   {
     id: "dominio",
-    label: "Dominio .com por 1 año",
-    prices: { basico: price(350), profesional: included, negocio: included, avanzado: included },
+    label: "Dominio .com por 1 año + SSL y DNS",
+    prices: { basico: price(350) },
   },
   {
     id: "seo",
-    label: "SEO (optimización para buscadores)",
-    prices: { basico: price(500), profesional: included, negocio: included, avanzado: included },
+    label: "SEO técnico básico + Google Analytics",
+    prices: same(["basico", "inicial"], price(500)),
   },
   {
-    id: "whatsapp",
-    label: "Botón de WhatsApp integrado",
-    prices: { basico: price(200), profesional: included, negocio: included, avanzado: included },
+    id: "formulario",
+    label: "Formulario a correo (Resend + reCAPTCHA)",
+    prices: same(["basico", "inicial"], price(400)),
+  },
+  {
+    id: "zoho",
+    label: "Correo corporativo (Zoho Mail)",
+    prices: { basico: locked("inicial"), ...same(["inicial", "presencia-pro"], price(300)) },
   },
   {
     id: "panel",
-    label: "Panel ligero autoadministrable",
+    label: "Panel autoadministrable",
+    prices: same(
+      ["basico", "inicial", "presencia-pro", "negocio-dinamico"],
+      locked("autoadministrable"),
+    ),
+  },
+  {
+    id: "seoAvanzado",
+    label: "SEO técnico avanzado",
+    prices: same(["presencia-pro", "negocio-dinamico"], price(1500)),
+  },
+  {
+    id: "tienda",
+    label: "Carrito de compras o sistema de citas",
+    prices: same(
+      ["basico", "inicial", "presencia-pro", "negocio-dinamico", "autoadministrable"],
+      locked("ecommerce-reservas"),
+    ),
+  },
+  {
+    id: "pagos",
+    label: "Pasarela de pagos (Stripe / Mercado Pago)",
+    prices: same(
+      ["basico", "inicial", "presencia-pro", "negocio-dinamico", "autoadministrable"],
+      price(600, "Link de pago externo"),
+    ),
+  },
+  {
+    id: "login",
+    label: "Login de usuarios (Google / OAuth) y roles",
+    prices: same(
+      [
+        "basico",
+        "inicial",
+        "presencia-pro",
+        "negocio-dinamico",
+        "autoadministrable",
+        "ecommerce-reservas",
+      ],
+      locked("plataforma-avanzada"),
+    ),
+  },
+  {
+    id: "pwa",
+    label: "App web instalable (PWA)",
+    prices: same(["autoadministrable", "ecommerce-reservas"], price(3000)),
+  },
+  {
+    id: "chat",
+    label: "Chat / Asistente con IA",
     prices: {
-      basico: locked("profesional"),
-      profesional: included,
-      negocio: included,
-      avanzado: included,
+      ...same(["basico", "inicial", "presencia-pro"], price(600)),
+      ...same(["negocio-dinamico", "autoadministrable"], price(1500)),
+      "ecommerce-reservas": price(2500),
     },
+  },
+  {
+    id: "api",
+    label: "Integraciones API / Servidor dedicado (VPS)",
+    prices: { "ecommerce-reservas": price(2500), "plataforma-avanzada": price(3500) },
   },
   {
     id: "animaciones",
     label: "Animaciones e interactividad avanzada",
-    prices: { basico: price(300), profesional: price(500), negocio: price(800), avanzado: included },
-  },
-  {
-    id: "login",
-    label: "Login de Usuarios / Clientes + Base de Datos",
     prices: {
-      basico: locked("negocio"),
-      profesional: locked("negocio"),
-      negocio: included,
-      avanzado: included,
-    },
-  },
-  {
-    id: "admin",
-    label: "Panel de Administración (pedidos / citas)",
-    prices: {
-      basico: locked("negocio"),
-      profesional: locked("negocio"),
-      negocio: included,
-      avanzado: included,
-    },
-  },
-  {
-    id: "pagos",
-    label: "Pasarela de Pagos integrada",
-    prices: {
-      basico: price(600, "Link externo"),
-      profesional: locked("negocio"),
-      negocio: price(2000, "Checkout integrado"),
-      avanzado: included,
-    },
-  },
-  {
-    id: "reservas",
-    label: "Módulo de Reservas / Calendario",
-    prices: {
-      basico: price(400, "Calendly externo"),
-      profesional: price(400, "Calendly externo"),
-      negocio: price(2000, "Sistema propio con cupos"),
-      avanzado: included,
-    },
-  },
-  {
-    id: "seoAvanzado",
-    label: "SEO Avanzado",
-    prices: {
-      basico: unavailable,
-      profesional: price(1500),
-      negocio: price(1500),
-      avanzado: included,
+      ...same(["basico", "inicial"], price(300)),
+      ...same(["presencia-pro", "negocio-dinamico"], price(500)),
+      ...same(["autoadministrable", "ecommerce-reservas"], price(800)),
     },
   },
   {
     id: "multilenguaje",
     label: "Multilenguaje (ES/EN)",
     prices: {
-      basico: price(400),
-      profesional: price(800),
-      negocio: price(1500),
-      avanzado: price(2500),
-    },
-  },
-  {
-    id: "chat",
-    label: "Chat en vivo / Chatbot IA",
-    prices: {
-      basico: price(600),
-      profesional: price(1500),
-      negocio: price(2500),
-      avanzado: price(3500),
-    },
-  },
-  {
-    id: "api",
-    label: "Integración con API Externa (CRM, ERP, TotalPass, etc.)",
-    prices: {
-      basico: unavailable,
-      profesional: unavailable,
-      negocio: price(2500),
-      avanzado: price(3500),
+      ...same(["basico", "inicial"], price(400)),
+      ...same(["presencia-pro", "negocio-dinamico"], price(800)),
+      ...same(["autoadministrable", "ecommerce-reservas"], price(1500)),
+      ...same(["plataforma-avanzada", "enterprise"], price(2500)),
     },
   },
   {
     id: "cfdi",
-    label: "Facturación Automática (SAT CFDI 4.0)",
+    label: "Facturación automática (SAT CFDI 4.0)",
     prices: {
-      basico: unavailable,
-      profesional: unavailable,
-      negocio: price(4500),
-      avanzado: price(5500),
-    },
-  },
-  {
-    id: "pwa",
-    label: "App Web Instalable (PWA)",
-    prices: {
-      basico: unavailable,
-      profesional: unavailable,
-      negocio: price(3000),
-      avanzado: price(4000),
+      "ecommerce-reservas": price(4500),
+      ...same(["plataforma-avanzada", "enterprise"], price(5500)),
     },
   },
 ];
+
+/** Precio de un módulo en el paquete elegido: incluido según el paquete o el de la matriz. */
+export function modulePrice(tier: Tier, module: QuoteModule): OptionPrice {
+  if (packageById[tier].includedModuleIds.includes(module.id)) return { kind: "included" };
+  return module.prices[tier] ?? { kind: "unavailable" };
+}

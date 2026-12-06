@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { siteConfig } from "@/config/site";
+import type { ServicePackage } from "@/data/packages";
 
 export const defaultTitle = `${siteConfig.name} | Desarrollo Web a la Medida`;
 
@@ -63,5 +64,29 @@ export function breadcrumbJsonLd(name: string, path: string) {
       { "@type": "ListItem", position: 1, name: "Inicio", item: absoluteUrl("/") },
       { "@type": "ListItem", position: 2, name, item: absoluteUrl(path) },
     ],
+  };
+}
+
+/** JSON-LD `Offer` de un paquete; si el precio es un mínimo ("$48,000+") se usa `minPrice`. */
+export function offerJsonLd(pkg: ServicePackage) {
+  return {
+    "@type": "Offer",
+    ...(pkg.priceSuffix
+      ? {
+          priceSpecification: {
+            "@type": "PriceSpecification",
+            minPrice: pkg.price,
+            priceCurrency: "MXN",
+          },
+        }
+      : { price: pkg.price }),
+    priceCurrency: "MXN",
+    url: absoluteUrl(`/cotizador?plan=${pkg.id}`),
+    itemOffered: {
+      "@type": "Service",
+      name: pkg.name,
+      description: pkg.features.join(". "),
+      provider: { "@id": absoluteUrl("/#organization") },
+    },
   };
 }

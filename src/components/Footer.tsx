@@ -6,8 +6,8 @@ const columns = [
   {
     title: "Explorar",
     links: [
-      { label: "Servicios", href: "/#servicios" },
-      { label: "Portafolio", href: "/#portafolio" },
+      { label: "Servicios", href: "/servicios" },
+      { label: "Paquetes", href: "/paquetes" },
       { label: "Cotizador", href: "/cotizador" },
       { label: "Preguntas Frecuentes", href: "/#faq" },
       { label: "Blog", href: "/blog" },

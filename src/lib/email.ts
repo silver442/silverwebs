@@ -1,10 +1,6 @@
 import "server-only";
-import {
-  deliveryLines,
-  hasPhasedDelivery,
-  PHASED_DELIVERY_NOTE,
-  tiers,
-} from "@/data/quoteOptions";
+import { categoryOf, packageById } from "@/data/packages";
+import { deliveryLines, hasPhasedDelivery, PHASED_DELIVERY_NOTE } from "@/data/quoteOptions";
 import { formatMXN } from "@/lib/format";
 import type { QuoteInput, QuoteResult } from "@/lib/quote";
 
@@ -99,7 +95,7 @@ export function quoteEmailHtml(
   contact: QuoteContact,
   { forClient }: { forClient: boolean },
 ): string {
-  const tier = tiers[input.tier];
+  const pkg = packageById[input.tier];
   const [base, ...others] = result.lines;
   const included = others.filter((l) => l.included);
   const paid = others.filter((l) => !l.included);
@@ -141,7 +137,7 @@ export function quoteEmailHtml(
 
   const body = `
     ${intro}
-    <h2 style="margin:20px 0 8px;font-size:14px;text-transform:uppercase;letter-spacing:1px;color:${colors.mauve};">Paquete ${escapeHtml(tier.label)} – ${escapeHtml(tier.subtitle)}</h2>
+    <h2 style="margin:20px 0 8px;font-size:14px;text-transform:uppercase;letter-spacing:1px;color:${colors.mauve};">Paquete ${escapeHtml(pkg.name)} – ${escapeHtml(categoryOf(pkg.id).title)}</h2>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;">${lines}</table>
 
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:20px;">

@@ -1,12 +1,28 @@
-import { maintenanceFee } from "@/data/packages";
+import { maintenanceFee, packages } from "@/data/packages";
 import { PHASED_DELIVERY_NOTE } from "@/data/quoteOptions";
 import { formatMXN } from "@/lib/format";
+
+const deliveryAnswer = packages
+  .map(({ name, delivery }) =>
+    delivery.launch
+      ? `${name}: versión funcional en ${delivery.launch} y desarrollo completo en ${delivery.full}`
+      : `${name}: ${delivery.full}`,
+  )
+  .join("; ");
+
+const paymentAnswer = packages
+  .map(({ name, financing }) => {
+    const pct = Math.round(financing.depositRate * 100);
+    if (!financing.termMonths) return `${name}: ${pct}% de anticipo y ${100 - pct}% al entregar`;
+    const terms = financing.termMonths;
+    return `${name}: ${pct}% de anticipo y el saldo en ${terms[0]} a ${terms[terms.length - 1]} meses`;
+  })
+  .join("; ");
 
 export const faqs = [
   {
     question: "¿Cómo funcionan los plazos de entrega?",
-    answer:
-      "El paquete Básico se entrega en 2 a 7 días y el Profesional en 3 semanas. En Negocio la versión funcional queda en línea en ~4 semanas y el desarrollo completo toma mínimo 2 meses; en Avanzado, la primera versión opera en 4 a 6 semanas y el desarrollo integral toma mínimo 3 meses.",
+    answer: `Depende del paquete. ${deliveryAnswer}.`,
   },
   {
     question: "¿Cómo funciona la entrega por fases?",
@@ -19,13 +35,12 @@ export const faqs = [
   },
   {
     question: "¿Cómo se realizan los pagos?",
-    answer:
-      "En Básico son 2 pagos: 40% de anticipo y 60% al finalizar. En Profesional y Negocio el anticipo es del 20% y en Avanzado del 25%; el saldo se divide en cuotas semanales, quincenales o mensuales según el plazo de financiamiento que elijas en el cotizador (1 a 3 meses en Profesional, 2 a 6 en Negocio y 3 a 12 en Avanzado).",
+    answer: `${paymentAnswer}. En los paquetes con financiamiento, el saldo se divide en cuotas semanales, quincenales o mensuales según el plazo que elijas en el cotizador.`,
   },
   {
     question: "¿Cuántas revisiones incluye?",
     answer:
-      "El paquete Básico incluye hasta 2 rondas de revisión. En Profesional hay revisiones semanales, y en Negocio y Avanzado revisiones periódicas durante todo el desarrollo para validar avances contigo.",
+      "Los paquetes de Arranque incluyen hasta 2 rondas de revisión. En los paquetes para PyMEs hay revisiones semanales, y en Plataformas revisiones periódicas durante todo el desarrollo para validar avances contigo.",
   },
   {
     question: "¿Qué pasa después de la entrega?",
@@ -41,9 +56,9 @@ export const faqs = [
 export const scope = {
   included: [
     "Diseño y desarrollo del sitio o plataforma",
-    "Configuración de hosting (Vercel/Netlify) y despliegue",
+    "Configuración de hosting (Cloudflare, Vercel o DigitalOcean) y despliegue",
     "Código fuente en GitHub, 100% de tu propiedad",
-    "Dominio .com el primer año (Profesional, Negocio y Avanzado)",
+    "Dominio .com el primer año (desde el paquete Inicial + Dominio)",
     "Integración técnica de pasarela de pagos y servicios",
     "Captura inicial de contenido de muestra",
   ],
