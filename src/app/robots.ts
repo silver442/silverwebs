@@ -8,7 +8,8 @@ export default function robots(): MetadataRoute.Robots {
   }
 
   return {
-    rules: { userAgent: "*", allow: "/", disallow: "/api/" },
+    // /api/ ya cubre /api/admin; se lista explícito por claridad junto con el panel privado.
+    rules: { userAgent: "*", allow: "/", disallow: ["/api/", "/api/admin", "/admin"] },
     sitemap: `${siteConfig.url}/sitemap.xml`,
     host: siteConfig.url,
   };

@@ -5,9 +5,9 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 type Bindings = Partial<Pick<CloudflareEnv, "DB" | "MEDIA">>;
 
 /**
- * Bindings de Cloudflare de la petición actual. `connection()` excluye del prerender a quien
- * lo llame: los datos de D1 siempre se leen al momento de la petición. Va fuera del
- * try/catch para no atrapar la señal con la que Next.js pospone el render.
+ * Bindings de Cloudflare de la petición actual. `connection()` hace dinámica la ruta que lo
+ * llame (nunca se prerenderiza con datos de D1 del build). Va fuera del try/catch para no
+ * atrapar la señal con la que Next.js marca la ruta como dinámica.
  */
 async function getBindings(): Promise<Bindings> {
   await connection();

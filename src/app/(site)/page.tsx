@@ -1,4 +1,3 @@
-import { Suspense } from "react";
 import { Contact } from "@/components/Contact";
 import { Faq } from "@/components/Faq";
 import { Hero } from "@/components/Hero";
@@ -6,11 +5,13 @@ import { JsonLd } from "@/components/JsonLd";
 import { Portfolio } from "@/components/Portfolio";
 import { Services } from "@/components/Services";
 import { faqs } from "@/data/faq";
-import { homePackages, packages, type ServicePackage } from "@/data/packages";
-import { projects } from "@/data/portfolio";
+import type { ServicePackage } from "@/data/packages";
 import { getActivePackages } from "@/lib/db/packages";
 import { getHomeProjects } from "@/lib/db/projects";
 import { absoluteUrl, offerJsonLd } from "@/lib/seo";
+
+// Se renderiza en cada petición para reflejar al instante lo editado en /admin.
+export const dynamic = "force-dynamic";
 
 // Los JSON-LD reflejan el contenido visible de las secciones FAQ y Servicios (Google exige que coincidan).
 const faqJsonLd = {
@@ -33,38 +34,22 @@ function offerCatalogJsonLd(list: ServicePackage[]) {
   };
 }
 
-/** Paquetes desde D1 en cada petición; el fallback de Suspense usa los datos estáticos. */
-async function ServicesFromDb() {
-  const active = await getActivePackages();
-  const featured = active.filter((pkg) => pkg.featuredOnHome);
-  return (
-    <>
-      <JsonLd data={offerCatalogJsonLd(featured)} />
-      <Services packages={featured} totalPackages={active.length} />
-    </>
-  );
-}
-
-async function PortfolioFromDb() {
-  return <Portfolio projects={await getHomeProjects()} />;
-}
-
 function SectionDivider() {
   return <div aria-hidden="true" className="section-divider mx-auto max-w-5xl" />;
 }
 
-export default function Home() {
+export default async function Home() {
+  // Paquetes y proyectos desde D1 (con respaldo estático si no responde).
+  const [packages, projects] = await Promise.all([getActivePackages(), getHomeProjects()]);
+  const featured = packages.filter((pkg) => pkg.featuredOnHome);
   return (
     <main className="flex-1 bg-abyss">
       <JsonLd data={faqJsonLd} />
+      <JsonLd data={offerCatalogJsonLd(featured)} />
       <Hero />
-      <Suspense fallback={<Services packages={homePackages} totalPackages={packages.length} />}>
-        <ServicesFromDb />
-      </Suspense>
+      <Services packages={featured} totalPackages={packages.length} />
       <SectionDivider />
-      <Suspense fallback={<Portfolio projects={projects} />}>
-        <PortfolioFromDb />
-      </Suspense>
+      <Portfolio projects={projects} />
       <SectionDivider />
       <Faq />
       <SectionDivider />

@@ -2,10 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { siteConfig } from "@/config/site";
 import { absoluteUrl, defaultTitle } from "@/lib/seo";
-import { FloatingWhatsApp } from "@/components/FloatingWhatsApp";
-import { Footer } from "@/components/Footer";
 import { JsonLd } from "@/components/JsonLd";
-import { Navbar } from "@/components/Navbar";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -118,10 +115,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col">
         <JsonLd data={siteJsonLd} />
-        <Navbar />
+        {/* Navbar, Footer y WhatsApp viven en (site)/layout.tsx; /admin tiene su propio layout. */}
         {children}
-        <Footer />
-        <FloatingWhatsApp />
       </body>
     </html>
   );

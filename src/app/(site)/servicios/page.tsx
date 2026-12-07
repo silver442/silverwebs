@@ -1,11 +1,15 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { niches } from "@/data/services";
-import { CatalogFromDb } from "@/components/CatalogFromDb";
+import { CatalogProvider } from "@/components/CatalogProvider";
 import { CatalogHeader } from "@/components/catalog/CatalogLayout";
 import { ServiceCatalog, ServiceCatalogFromParams } from "@/components/catalog/ServiceCatalog";
 import { JsonLd } from "@/components/JsonLd";
+import { getCatalog } from "@/lib/db/catalog";
 import { absoluteUrl, breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
+
+// Se renderiza en cada petición para reflejar al instante lo editado en /admin.
+export const dynamic = "force-dynamic";
 
 const description =
   "Soluciones web adaptadas a cada giro: portafolios creativos, salud y bienestar, e-commerce, cursos en línea, servicios financieros y plataformas a la medida. Explora proyectos reales y cotiza el tuyo.";
@@ -37,7 +41,8 @@ const servicesJsonLd = {
   })),
 };
 
-export default function ServiciosPage() {
+export default async function ServiciosPage() {
+  const catalog = await getCatalog();
   return (
     <main className="flex-1 bg-abyss pb-24 pt-20">
       <JsonLd data={breadcrumbJsonLd("Servicios", "/servicios")} />
@@ -48,12 +53,12 @@ export default function ServiciosPage() {
           title="Soluciones web para cada giro"
           description="Filtra por tu giro, explora proyectos reales y cotiza el tuyo."
         />
-        {/* El fallback es el catálogo estático completo: el HTML prerenderizado ya lista todo. */}
-        <Suspense fallback={<ServiceCatalog />}>
-          <CatalogFromDb>
+        <CatalogProvider catalog={catalog}>
+          {/* useSearchParams necesita Suspense; el fallback es el catálogo completo, sin filtros. */}
+          <Suspense fallback={<ServiceCatalog />}>
             <ServiceCatalogFromParams />
-          </CatalogFromDb>
-        </Suspense>
+          </Suspense>
+        </CatalogProvider>
       </div>
     </main>
   );

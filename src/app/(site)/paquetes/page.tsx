@@ -37,20 +37,11 @@ function catalogJsonLd(packages: ServicePackage[]) {
   };
 }
 
-/** Paquetes desde D1 en cada petición; el fallback de Suspense usa los datos estáticos. */
-async function PackageCatalogFromDb() {
-  const catalog = await getCatalog();
-  return (
-    <>
-      <JsonLd data={catalogJsonLd(catalog.packages)} />
-      <CatalogProvider catalog={catalog}>
-        <PackageCatalogFromParams />
-      </CatalogProvider>
-    </>
-  );
-}
+// Se renderiza en cada petición para reflejar al instante lo editado en /admin.
+export const dynamic = "force-dynamic";
 
-export default function PaquetesPage() {
+export default async function PaquetesPage() {
+  const catalog = await getCatalog();
   return (
     <main className="flex-1 bg-abyss pb-24 pt-20">
       <JsonLd data={breadcrumbJsonLd("Paquetes", "/paquetes")} />
@@ -61,9 +52,12 @@ export default function PaquetesPage() {
           description="8 paquetes con precios claros, pagos en cuotas y código 100% tuyo."
         />
 
-        <Suspense fallback={<PackageCatalog />}>
-          <PackageCatalogFromDb />
-        </Suspense>
+        <JsonLd data={catalogJsonLd(catalog.packages)} />
+        <CatalogProvider catalog={catalog}>
+          <Suspense fallback={<PackageCatalog />}>
+            <PackageCatalogFromParams />
+          </Suspense>
+        </CatalogProvider>
 
         <section className="glass-card glow-ring mx-auto mt-20 max-w-5xl rounded-2xl p-6 text-center sm:p-8">
           <h2 className="text-xl font-bold text-white sm:text-2xl">

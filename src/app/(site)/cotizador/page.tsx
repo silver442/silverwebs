@@ -1,10 +1,14 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { CatalogFromDb } from "@/components/CatalogFromDb";
+import { CatalogProvider } from "@/components/CatalogProvider";
 import { QuoteCalculator } from "@/components/quote/QuoteCalculator";
 import { QuoteCalculatorFromParams } from "@/components/quote/QuoteCalculatorFromParams";
 import { JsonLd } from "@/components/JsonLd";
+import { getCatalog } from "@/lib/db/catalog";
 import { breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
+
+// Se renderiza en cada petición para reflejar al instante lo editado en /admin.
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = pageMetadata({
   title: "Cotizador",
@@ -14,16 +18,17 @@ export const metadata: Metadata = pageMetadata({
   path: "/cotizador",
 });
 
-export default function CotizadorPage() {
+export default async function CotizadorPage() {
+  const catalog = await getCatalog();
   return (
     <main className="flex-1">
       <JsonLd data={breadcrumbJsonLd("Cotizador", "/cotizador")} />
       {/* El fallback es el cotizador con valores por defecto: el HTML prerenderizado ya es usable. */}
-      <Suspense fallback={<QuoteCalculator />}>
-        <CatalogFromDb>
+      <CatalogProvider catalog={catalog}>
+        <Suspense fallback={<QuoteCalculator />}>
           <QuoteCalculatorFromParams />
-        </CatalogFromDb>
-      </Suspense>
+        </Suspense>
+      </CatalogProvider>
     </main>
   );
 }
