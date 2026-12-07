@@ -32,7 +32,7 @@ const packageIcons: Record<PackageId, LucideIcon> = {
 
 /** `compact`: versión densa para el catálogo, para que la primera fila quepa arriba del doblez. */
 export function PackageCard({ pkg, compact = false }: { pkg: ServicePackage; compact?: boolean }) {
-  const Icon = packageIcons[pkg.id];
+  const Icon = packageIcons[pkg.id] ?? Monitor;
   const limitNote = pkg.limit && (
     <p className="mt-4 flex gap-2 text-xs text-slate-500">
       <MinusCircle className="mt-px size-3.5 shrink-0" />
@@ -58,7 +58,7 @@ export function PackageCard({ pkg, compact = false }: { pkg: ServicePackage; com
           <div>
             <p className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-[0.2em] text-peach/80">
               <span className="rounded-full bg-glow/10 px-2 py-0.5 text-[0.65rem] tracking-wider text-[#8fb8ff] ring-1 ring-glow/30">
-                {categoryOf(pkg.id).label}
+                {categoryOf(pkg).label}
               </span>
               Nivel {pkg.tier}
             </p>

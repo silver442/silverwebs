@@ -1,10 +1,10 @@
-import { categoryOf, packageById } from "@/data/packages";
+import { categoryOf, type ServicePackage } from "@/data/packages";
 import {
   frequencies,
   modulePrice,
-  quoteModules,
   type Frequency,
   type ModuleId,
+  type QuoteModule,
   type Tier,
 } from "@/data/quoteOptions";
 
@@ -44,17 +44,21 @@ export interface QuoteResult {
 }
 
 /** Módulos que el cliente puede marcar en este paquete (con precio). */
-export function isSelectable(tier: Tier, id: ModuleId): boolean {
-  const option = quoteModules.find((m) => m.id === id);
-  return option ? modulePrice(tier, option).kind === "price" : false;
+export function isSelectable(pkg: ServicePackage, modules: QuoteModule[], id: ModuleId): boolean {
+  const option = modules.find((m) => m.id === id);
+  return option ? modulePrice(pkg, option).kind === "price" : false;
 }
 
-export function calculateQuote(input: QuoteInput): QuoteResult {
-  const pkg = packageById[input.tier];
+/** `pkg` debe ser el paquete de `input.tier`; `modules`, los módulos activos del cotizador. */
+export function calculateQuote(
+  pkg: ServicePackage,
+  modules: QuoteModule[],
+  input: QuoteInput,
+): QuoteResult {
   const { depositRate, termMonths, fixedTermLabel } = pkg.financing;
   const lines: QuoteLine[] = [
     {
-      label: `Paquete ${pkg.name} (${categoryOf(pkg.id).title})`,
+      label: `Paquete ${pkg.name} (${categoryOf(pkg).title})`,
       amount: pkg.price,
       included: false,
     },
@@ -69,8 +73,8 @@ export function calculateQuote(input: QuoteInput): QuoteResult {
     });
   }
 
-  for (const option of quoteModules) {
-    const p = modulePrice(input.tier, option);
+  for (const option of modules) {
+    const p = modulePrice(pkg, option);
     if (p.kind === "included") {
       lines.push({ label: option.label, amount: 0, included: true });
     } else if (p.kind === "price" && input.modules.includes(option.id)) {

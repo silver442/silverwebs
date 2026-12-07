@@ -1,10 +1,15 @@
 import { Rocket } from "lucide-react";
-import { packageById } from "@/data/packages";
-import type { Tier } from "@/data/quoteOptions";
+import type { ServicePackage } from "@/data/packages";
 
 /** Tiempo de lanzamiento vs. desarrollo completo del paquete elegido. */
-export function DeliveryTimeline({ tier, className = "" }: { tier: Tier; className?: string }) {
-  const { launch, full } = packageById[tier].delivery;
+export function DeliveryTimeline({
+  pkg,
+  className = "",
+}: {
+  pkg: ServicePackage;
+  className?: string;
+}) {
+  const { launch, full } = pkg.delivery;
   return (
     <div
       className={`flex gap-3 rounded-xl border border-neon-blue bg-royal/30 p-4 text-sm text-slate-200 ${className}`}

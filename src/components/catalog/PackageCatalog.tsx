@@ -2,9 +2,10 @@
 
 import { useSearchParams } from "next/navigation";
 import { ArrowUpDown, SearchX, X } from "lucide-react";
-import { categories, packages, type PackageCategory, type ServicePackage } from "@/data/packages";
+import { categories, type PackageCategory, type ServicePackage } from "@/data/packages";
 import type { ModuleId } from "@/data/quoteOptions";
 import { replaceSearchParams } from "@/lib/links";
+import { useCatalog } from "@/components/CatalogProvider";
 import { PackageCard } from "@/components/PackageCard";
 import { CatalogShell, FilterOption, FilterSection, RemovableChip } from "@/components/catalog/CatalogLayout";
 
@@ -56,7 +57,10 @@ function parseFilters(query: string): Filters {
   return { category, budget, features, sort };
 }
 
-function applyFilters({ category, budget, features, sort }: Filters): ServicePackage[] {
+function applyFilters(
+  packages: ServicePackage[],
+  { category, budget, features, sort }: Filters,
+): ServicePackage[] {
   const budgetTest = budgets.find((b) => b.id === budget)?.test;
   const modules = featureFilters.filter((f) => features.includes(f.id)).map((f) => f.module);
   return packages
@@ -77,15 +81,16 @@ const selectClass =
  * (fallback de Suspense) ya contiene todo el catálogo.
  */
 export function PackageCatalog({ query = "" }: { query?: string }) {
+  const { packages } = useCatalog();
   const filters = parseFilters(query);
-  const results = applyFilters(filters);
+  const results = applyFilters(packages, filters);
   const activeCategory = categories.find((c) => c.id === filters.category);
   const activeBudget = budgets.find((b) => b.id === filters.budget);
   const activeFeatures = featureFilters.filter((f) => filters.features.includes(f.id));
   const activeCount = Number(Boolean(activeCategory)) + Number(Boolean(activeBudget)) + activeFeatures.length;
 
   /** Contador facetado: resultados si solo cambiara ese grupo de filtros. */
-  const countWith = (change: Partial<Filters>) => applyFilters({ ...filters, ...change }).length;
+  const countWith = (change: Partial<Filters>) => applyFilters(packages, { ...filters, ...change }).length;
 
   const toggledFeatures = (id: string) =>
     filters.features.includes(id) ? filters.features.filter((f) => f !== id) : [...filters.features, id];

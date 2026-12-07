@@ -2,12 +2,14 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Calculator } from "lucide-react";
-import { packagesByCategory } from "@/data/packages";
+import { groupByCategory, type ServicePackage } from "@/data/packages";
+import { CatalogProvider } from "@/components/CatalogProvider";
 import { CatalogHeader } from "@/components/catalog/CatalogLayout";
 import { PackageCatalog, PackageCatalogFromParams } from "@/components/catalog/PackageCatalog";
 import { JsonLd } from "@/components/JsonLd";
 import { MaintenanceCard } from "@/components/MaintenanceCard";
 import { buttonStyles } from "@/components/ui/styles";
+import { getCatalog } from "@/lib/db/catalog";
 import { absoluteUrl, breadcrumbJsonLd, offerJsonLd, pageMetadata } from "@/lib/seo";
 
 const description =
@@ -20,24 +22,38 @@ export const metadata: Metadata = pageMetadata({
   path: "/paquetes",
 });
 
-const catalogJsonLd = {
-  "@context": "https://schema.org",
-  "@type": "OfferCatalog",
-  name: "Paquetes de desarrollo web SilverWebs",
-  url: absoluteUrl("/paquetes"),
-  itemListElement: packagesByCategory.map((category) => ({
+function catalogJsonLd(packages: ServicePackage[]) {
+  return {
+    "@context": "https://schema.org",
     "@type": "OfferCatalog",
-    name: category.title,
-    description: category.description,
-    itemListElement: category.packages.map(offerJsonLd),
-  })),
-};
+    name: "Paquetes de desarrollo web SilverWebs",
+    url: absoluteUrl("/paquetes"),
+    itemListElement: groupByCategory(packages).map((category) => ({
+      "@type": "OfferCatalog",
+      name: category.title,
+      description: category.description,
+      itemListElement: category.packages.map(offerJsonLd),
+    })),
+  };
+}
+
+/** Paquetes desde D1 en cada petición; el fallback de Suspense usa los datos estáticos. */
+async function PackageCatalogFromDb() {
+  const catalog = await getCatalog();
+  return (
+    <>
+      <JsonLd data={catalogJsonLd(catalog.packages)} />
+      <CatalogProvider catalog={catalog}>
+        <PackageCatalogFromParams />
+      </CatalogProvider>
+    </>
+  );
+}
 
 export default function PaquetesPage() {
   return (
     <main className="flex-1 bg-abyss pb-24 pt-20">
       <JsonLd data={breadcrumbJsonLd("Paquetes", "/paquetes")} />
-      <JsonLd data={catalogJsonLd} />
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
         <CatalogHeader
           eyebrow="Paquetes"
@@ -46,7 +62,7 @@ export default function PaquetesPage() {
         />
 
         <Suspense fallback={<PackageCatalog />}>
-          <PackageCatalogFromParams />
+          <PackageCatalogFromDb />
         </Suspense>
 
         <section className="glass-card glow-ring mx-auto mt-20 max-w-5xl rounded-2xl p-6 text-center sm:p-8">

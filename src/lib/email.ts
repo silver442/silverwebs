@@ -1,5 +1,5 @@
 import "server-only";
-import { categoryOf, packageById } from "@/data/packages";
+import { categoryOf, type ServicePackage } from "@/data/packages";
 import { deliveryLines, hasPhasedDelivery, PHASED_DELIVERY_NOTE } from "@/data/quoteOptions";
 import { formatMXN } from "@/lib/format";
 import type { QuoteInput, QuoteResult } from "@/lib/quote";
@@ -90,12 +90,12 @@ interface QuoteContact {
 }
 
 export function quoteEmailHtml(
+  pkg: ServicePackage,
   input: QuoteInput,
   result: QuoteResult,
   contact: QuoteContact,
   { forClient }: { forClient: boolean },
 ): string {
-  const pkg = packageById[input.tier];
   const [base, ...others] = result.lines;
   const included = others.filter((l) => l.included);
   const paid = others.filter((l) => !l.included);
@@ -137,7 +137,7 @@ export function quoteEmailHtml(
 
   const body = `
     ${intro}
-    <h2 style="margin:20px 0 8px;font-size:14px;text-transform:uppercase;letter-spacing:1px;color:${colors.mauve};">Paquete ${escapeHtml(pkg.name)} – ${escapeHtml(categoryOf(pkg.id).title)}</h2>
+    <h2 style="margin:20px 0 8px;font-size:14px;text-transform:uppercase;letter-spacing:1px;color:${colors.mauve};">Paquete ${escapeHtml(pkg.name)} – ${escapeHtml(categoryOf(pkg).title)}</h2>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;">${lines}</table>
 
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:20px;">
@@ -151,7 +151,7 @@ export function quoteEmailHtml(
       ${row("Plazo", escapeHtml(result.termLabel))}
       ${row("Número de cuotas", String(result.installments))}
       ${row("Monto por cuota", `${result.installmentsExact ? "" : "≈ "}${formatMXN(result.installmentAmount)}`)}
-      ${deliveryLines(input.tier)
+      ${deliveryLines(pkg)
         .map(([label, value]) => row(label, escapeHtml(value)))
         .join("")}
       ${row("Plan de financiamiento", escapeHtml(result.planLabel))}
@@ -168,7 +168,7 @@ export function quoteEmailHtml(
     </table>
 
     ${
-      hasPhasedDelivery(input.tier)
+      hasPhasedDelivery(pkg)
         ? `<p style="margin:20px 0 0;padding:12px;border:1px solid ${colors.blue};border-radius:8px;font-size:12px;line-height:1.5;color:${colors.text};"><strong style="color:${colors.peach};">Entrega por fases:</strong> ${escapeHtml(PHASED_DELIVERY_NOTE)}</p>`
         : ""
     }
