@@ -1,4 +1,4 @@
-import { packageById, packageOrder, type PackageId } from "@/data/packages";
+import { packageOrder, type PackageId, type ServicePackage } from "@/data/packages";
 
 export type Tier = PackageId;
 export type Frequency = "semanal" | "quincenal" | "mensual";
@@ -23,13 +23,13 @@ export function parseTier(value: unknown): Tier | undefined {
   return packageOrder.find((id) => id === value) ?? legacyTiers[value];
 }
 
-export function hasPhasedDelivery(tier: Tier): boolean {
-  return Boolean(packageById[tier].delivery.launch);
+export function hasPhasedDelivery(pkg: ServicePackage): boolean {
+  return Boolean(pkg.delivery.launch);
 }
 
 /** Líneas "etiqueta: valor" de los tiempos de entrega, para correo y WhatsApp. */
-export function deliveryLines(tier: Tier): [string, string][] {
-  const { launch, full } = packageById[tier].delivery;
+export function deliveryLines(pkg: ServicePackage): [string, string][] {
+  const { launch, full } = pkg.delivery;
   return launch
     ? [
         ["Entrega funcional", launch],
@@ -200,7 +200,7 @@ export const quoteModules: QuoteModule[] = [
 ];
 
 /** Precio de un módulo en el paquete elegido: incluido según el paquete o el de la matriz. */
-export function modulePrice(tier: Tier, module: QuoteModule): OptionPrice {
-  if (packageById[tier].includedModuleIds.includes(module.id)) return { kind: "included" };
-  return module.prices[tier] ?? { kind: "unavailable" };
+export function modulePrice(pkg: ServicePackage, module: QuoteModule): OptionPrice {
+  if (pkg.includedModuleIds.includes(module.id)) return { kind: "included" };
+  return module.prices[pkg.id] ?? { kind: "unavailable" };
 }

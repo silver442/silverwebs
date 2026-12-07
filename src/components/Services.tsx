@@ -1,12 +1,19 @@
 import Link from "next/link";
 import { ArrowRight, LayoutGrid } from "lucide-react";
-import { homePackages, packages } from "@/data/packages";
+import type { ServicePackage } from "@/data/packages";
 import { MaintenanceCard } from "@/components/MaintenanceCard";
 import { PackageCard } from "@/components/PackageCard";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { buttonStyles } from "@/components/ui/styles";
 
-export function Services() {
+/** `packages`: destacados del Home; `totalPackages`: cuántos hay en /paquetes. */
+export function Services({
+  packages,
+  totalPackages,
+}: {
+  packages: ServicePackage[];
+  totalPackages: number;
+}) {
   return (
     <section id="servicios" className="py-20 sm:py-24 lg:py-28">
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
@@ -17,7 +24,7 @@ export function Services() {
         />
 
         <div className="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-3 lg:gap-6">
-          {homePackages.map((pkg) => (
+          {packages.map((pkg) => (
             <PackageCard key={pkg.id} pkg={pkg} />
           ))}
         </div>
@@ -31,7 +38,7 @@ export function Services() {
             dedicado?
           </p>
           <Link href="/paquetes" className={`${buttonStyles.primary} mt-6`}>
-            Ver los {packages.length} paquetes completos
+            Ver los {totalPackages} paquetes completos
             <ArrowRight aria-hidden="true" className="size-4" />
           </Link>
         </div>

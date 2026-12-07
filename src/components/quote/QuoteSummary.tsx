@@ -6,6 +6,7 @@ import { formatMXN } from "@/lib/format";
 import { whatsappUrl } from "@/lib/links";
 import { buildQuoteMessage } from "@/lib/messages";
 import { EMAIL_PATTERN, postContact, SUCCESS_MESSAGE, type SendStatus } from "@/lib/sendForm";
+import type { ServicePackage } from "@/data/packages";
 import type { QuoteInput, QuoteResult } from "@/lib/quote";
 import { Collapse } from "@/components/ui/Collapse";
 import { WhatsappIcon } from "@/components/ui/BrandIcons";
@@ -27,10 +28,12 @@ function Stat({ label, value }: { label: string; value: string }) {
 }
 
 export function QuoteSummary({
+  pkg,
   input,
   result,
   className = "",
 }: {
+  pkg: ServicePackage;
   input: QuoteInput;
   result: QuoteResult;
   className?: string;
@@ -65,7 +68,7 @@ export function QuoteSummary({
     setProjectName("");
     setEmail("");
   };
-  const message = buildQuoteMessage(input, result, contact);
+  const message = buildQuoteMessage(pkg, input, result, contact);
 
   const [baseLine, ...otherLines] = result.lines;
   const includedLines = otherLines.filter((line) => line.included);
@@ -104,7 +107,7 @@ export function QuoteSummary({
         <span className="font-semibold text-slate-300">Plan de financiamiento:</span>{" "}
         {result.planLabel}
       </p>
-      <DeliveryTimeline tier={input.tier} className="mt-4" />
+      <DeliveryTimeline pkg={pkg} className="mt-4" />
 
       <div className="mt-5 space-y-1.5 border-t border-slate-border/60 pt-4 text-sm">
         {baseLine && (

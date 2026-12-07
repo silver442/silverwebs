@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { CatalogFromDb } from "@/components/CatalogFromDb";
 import { QuoteCalculator } from "@/components/quote/QuoteCalculator";
 import { QuoteCalculatorFromParams } from "@/components/quote/QuoteCalculatorFromParams";
 import { JsonLd } from "@/components/JsonLd";
@@ -19,7 +20,9 @@ export default function CotizadorPage() {
       <JsonLd data={breadcrumbJsonLd("Cotizador", "/cotizador")} />
       {/* El fallback es el cotizador con valores por defecto: el HTML prerenderizado ya es usable. */}
       <Suspense fallback={<QuoteCalculator />}>
-        <QuoteCalculatorFromParams />
+        <CatalogFromDb>
+          <QuoteCalculatorFromParams />
+        </CatalogFromDb>
       </Suspense>
     </main>
   );

@@ -310,13 +310,18 @@ export const packageOrder: PackageId[] = packages.map((pkg) => pkg.id);
 /** Paquetes que se muestran en la sección de Servicios del Home. */
 export const homePackages = packages.filter((pkg) => pkg.featuredOnHome);
 
-export const packagesByCategory = categories.map((category) => ({
-  ...category,
-  packages: packages.filter((pkg) => pkg.category === category.id),
-}));
+/** Agrupa una lista de paquetes por categoría, en el orden de `categories`. */
+export function groupByCategory(list: ServicePackage[]) {
+  return categories.map((category) => ({
+    ...category,
+    packages: list.filter((pkg) => pkg.category === category.id),
+  }));
+}
 
-export function categoryOf(id: PackageId): CategoryInfo {
-  return categories.find((c) => c.id === packageById[id].category)!;
+export const packagesByCategory = groupByCategory(packages);
+
+export function categoryOf(pkg: Pick<ServicePackage, "category">): CategoryInfo {
+  return categories.find((c) => c.id === pkg.category)!;
 }
 
 export const maintenanceFee = {

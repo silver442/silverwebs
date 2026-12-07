@@ -2,19 +2,20 @@
 
 import { useMemo, useState } from "react";
 import { ArrowRight, Check, ChevronDown, Info, Palette, Package, Puzzle, Wallet } from "lucide-react";
-import { packageById, packagesByCategory } from "@/data/packages";
+import { groupByCategory, type ServicePackage } from "@/data/packages";
 import {
   frequencies,
   hasPhasedDelivery,
   modulePrice,
   PHASED_DELIVERY_NOTE,
-  quoteModules,
   type Frequency,
   type ModuleId,
   type Tier,
 } from "@/data/quoteOptions";
+import { findPackage } from "@/lib/catalog";
 import { formatMXN } from "@/lib/format";
 import { calculateQuote, isSelectable } from "@/lib/quote";
+import { useCatalog } from "@/components/CatalogProvider";
 import { Collapse } from "@/components/ui/Collapse";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { DeliveryTimeline } from "./DeliveryTimeline";
@@ -156,29 +157,36 @@ function ChoiceCard({
 const selectClass =
   "w-full rounded-lg border border-slate-border bg-obsidian px-3 py-2.5 text-sm text-slate-100 focus:border-neon-blue focus:outline-none";
 
-function monthsFor(tier: Tier, current: number): number {
-  const terms = packageById[tier].financing.termMonths;
+function monthsFor(pkg: ServicePackage, current: number): number {
+  const terms = pkg.financing.termMonths;
   return terms && !terms.includes(current) ? terms[0] : current;
 }
 
 export function QuoteCalculator({ initialTier }: { initialTier?: Tier }) {
-  const [tier, setTier] = useState<Tier>(initialTier ?? DEFAULT_TIER);
+  const { packages, modules: quoteModules } = useCatalog();
+  // Paquete inicial: el de la URL si está activo; si no, el predeterminado o el primero.
+  const initialPkg = findPackage(packages, initialTier);
+  const fallbackPkg = findPackage(packages, DEFAULT_TIER) ?? packages[0];
+
+  const [tier, setTier] = useState<Tier>((initialPkg ?? fallbackPkg).id);
   const [needsDesign, setNeedsDesign] = useState(false);
   const [modules, setModules] = useState<ModuleId[]>([]);
-  const [months, setMonths] = useState(() => monthsFor(initialTier ?? DEFAULT_TIER, DEFAULT_MONTHS));
+  const [months, setMonths] = useState(() => monthsFor(initialPkg ?? fallbackPkg, DEFAULT_MONTHS));
   const [frequency, setFrequency] = useState<Frequency>("quincenal");
   // Si el paquete llega preseleccionado por URL, se empieza en el paso 2.
-  const [openStep, setOpenStep] = useState<number | null>(initialTier ? 2 : 1);
+  const [openStep, setOpenStep] = useState<number | null>(initialPkg ? 2 : 1);
 
-  const pkg = packageById[tier];
+  const pkg = findPackage(packages, tier) ?? fallbackPkg;
   const { depositRate, termMonths, fixedTermLabel } = pkg.financing;
   const depositPct = Math.round(depositRate * 100);
 
   const changeTier = (next: Tier) => {
+    const nextPkg = findPackage(packages, next);
+    if (!nextPkg) return;
     setTier(next);
     // Conserva solo los módulos que siguen teniendo precio en el nuevo paquete.
-    setModules((current) => current.filter((id) => isSelectable(next, id)));
-    setMonths((current) => monthsFor(next, current));
+    setModules((current) => current.filter((id) => isSelectable(nextPkg, quoteModules, id)));
+    setMonths((current) => monthsFor(nextPkg, current));
   };
 
   const toggleModule = (id: ModuleId) =>
@@ -199,17 +207,17 @@ export function QuoteCalculator({ initialTier }: { initialTier?: Tier }) {
   };
 
   const input = useMemo(
-    () => ({ tier, needsDesign, modules, months, frequency }),
-    [tier, needsDesign, modules, months, frequency],
+    () => ({ tier: pkg.id, needsDesign, modules, months, frequency }),
+    [pkg.id, needsDesign, modules, months, frequency],
   );
-  const result = useMemo(() => calculateQuote(input), [input]);
+  const result = useMemo(() => calculateQuote(pkg, quoteModules, input), [pkg, quoteModules, input]);
 
   const design = pkg.designPrice;
   const designDetail =
     design.kind === "price" ? `+${formatMXN(design.amount)}` : "Incluido ($0)";
 
   const modulesTotal = quoteModules.reduce((sum, m) => {
-    const p = modulePrice(tier, m);
+    const p = modulePrice(pkg, m);
     return p.kind === "price" && modules.includes(m.id) ? sum + p.amount : sum;
   }, 0);
 
@@ -252,7 +260,7 @@ export function QuoteCalculator({ initialTier }: { initialTier?: Tier }) {
               summary={summaries.tier}
             >
               <div role="radiogroup" aria-label="Paquete base" className="space-y-4">
-                {packagesByCategory.map((category) => (
+                {groupByCategory(packages).map((category) => (
                   <div key={category.id}>
                     <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-mauve">
                       {category.title}
@@ -304,7 +312,7 @@ export function QuoteCalculator({ initialTier }: { initialTier?: Tier }) {
               summary={summaries.modules}
             >
               <ModuleList
-                tier={tier}
+                pkg={pkg}
                 selected={modules}
                 onToggle={toggleModule}
                 onUpgrade={changeTier}
@@ -317,7 +325,7 @@ export function QuoteCalculator({ initialTier }: { initialTier?: Tier }) {
               title="Plan de financiamiento / Plazo de pago"
               summary={summaries.payment}
             >
-              <DeliveryTimeline tier={tier} className="mb-4" />
+              <DeliveryTimeline pkg={pkg} className="mb-4" />
               {termMonths ? (
                 <div className="grid gap-4 sm:grid-cols-2">
                   <label className="text-sm text-slate-300">
@@ -360,7 +368,7 @@ export function QuoteCalculator({ initialTier }: { initialTier?: Tier }) {
                   Anticipo del {depositPct}% y un pago final del {100 - depositPct}% contra entrega.
                 </p>
               )}
-              {hasPhasedDelivery(tier) && (
+              {hasPhasedDelivery(pkg) && (
                 <p className="mt-4 flex gap-2 rounded-lg bg-midnight/70 p-3 text-xs leading-relaxed text-slate-400">
                   <Info className="size-4 shrink-0 text-mauve" />
                   {PHASED_DELIVERY_NOTE}
@@ -369,7 +377,7 @@ export function QuoteCalculator({ initialTier }: { initialTier?: Tier }) {
             </AccordionStep>
           </div>
 
-          <QuoteSummary input={input} result={result} className="lg:col-span-5" />
+          <QuoteSummary pkg={pkg} input={input} result={result} className="lg:col-span-5" />
         </div>
       </div>
     </section>

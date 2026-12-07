@@ -4,11 +4,13 @@ import { useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ArrowRight, Lightbulb, Search, X } from "lucide-react";
-import { packageById } from "@/data/packages";
-import { projects, type CaseStudy } from "@/data/portfolio";
+import type { ServicePackage } from "@/data/packages";
+import type { CaseStudy } from "@/data/portfolio";
 import { nicheById, niches, parseNiche, type Niche, type NicheFilter } from "@/data/services";
+import { findPackage } from "@/lib/catalog";
 import { normalizeText } from "@/lib/format";
 import { replaceSearchParams } from "@/lib/links";
+import { useCatalog } from "@/components/CatalogProvider";
 import { ProjectCard } from "@/components/ProjectCard";
 import { CatalogShell, FilterOption, FilterSection } from "@/components/catalog/CatalogLayout";
 import { buttonStyles } from "@/components/ui/styles";
@@ -77,8 +79,18 @@ function ProjectGrid({ items }: { items: CaseStudy[] }) {
   );
 }
 
+function StartingPrice({ pkg }: { pkg: ServicePackage | undefined }) {
+  if (!pkg) return null;
+  return (
+    <p className="mt-4 text-xs text-slate-400">
+      Desde <span className="font-semibold text-peach">{pkg.priceLabel} MXN</span> · {pkg.name}
+    </p>
+  );
+}
+
 /** Directorio de giros (vista "Todos"), para que cada solución tenga su espacio en el HTML. */
 function NicheDirectory() {
+  const { packages } = useCatalog();
   return (
     <section aria-labelledby="giros-titulo" className="mt-16">
       <h2 id="giros-titulo" className="text-2xl font-bold text-white sm:text-3xl">
@@ -94,13 +106,7 @@ function NicheDirectory() {
             <h3 className="text-lg font-bold text-white">{niche.title}</h3>
             <p className="mt-1 text-xs text-mauve">{niche.examples.join(" · ")}</p>
             <p className="mt-3 flex-1 text-sm leading-relaxed text-slate-400">{niche.solution}</p>
-            <p className="mt-4 text-xs text-slate-400">
-              Desde{" "}
-              <span className="font-semibold text-peach">
-                {packageById[niche.recommendedPackages[0]].priceLabel} MXN
-              </span>{" "}
-              · {packageById[niche.recommendedPackages[0]].name}
-            </p>
+            <StartingPrice pkg={findPackage(packages, niche.recommendedPackages[0])} />
             <a
               href={`?giro=${niche.id}`}
               onClick={(e) => {
@@ -125,6 +131,7 @@ function NicheDirectory() {
  * muestra todos los proyectos y el directorio de giros, que es lo que queda prerenderizado.
  */
 export function ServiceCatalog({ giro = "todos" }: { giro?: NicheFilter }) {
+  const { projects } = useCatalog();
   const [query, setQuery] = useState("");
   const hasQuery = query.trim().length > 0;
 

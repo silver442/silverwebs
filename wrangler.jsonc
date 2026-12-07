@@ -20,6 +20,25 @@
       "service": "silverwebs"
     }
   ],
+  // Base de datos del panel /admin (proyectos, paquetes, módulos y leads).
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "silverwebs-db",
+      "database_id": "f46bc9ad-0b8f-4210-8e2c-287be78fde99",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // Imágenes subidas desde /admin; se sirven en NEXT_PUBLIC_MEDIA_URL.
+  "r2_buckets": [
+    {
+      "binding": "MEDIA",
+      "bucket_name": "silverwebs-media"
+    }
+  ],
+  "vars": {
+    "NEXT_PUBLIC_MEDIA_URL": "https://media.silverwebs.dev"
+  },
   "observability": {
     "enabled": true
   }

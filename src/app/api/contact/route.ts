@@ -1,6 +1,9 @@
 import { Resend } from "resend";
-import { packageById } from "@/data/packages";
+import type { ServicePackage } from "@/data/packages";
 import { frequencies, parseTier, type Frequency, type ModuleId } from "@/data/quoteOptions";
+import { findPackage, type Catalog } from "@/lib/catalog";
+import { getCatalog } from "@/lib/db/catalog";
+import { createLead, type NewLead } from "@/lib/db/leads";
 import { contactEmailHtml, quoteEmailHtml } from "@/lib/email";
 import { calculateQuote, isSelectable, type QuoteInput } from "@/lib/quote";
 import { EMAIL_PATTERN } from "@/lib/sendForm";
@@ -18,27 +21,46 @@ function email(value: unknown): string | null {
   return v && EMAIL_PATTERN.test(v) ? v : null;
 }
 
-/** Reconstruye la cotización a partir de las opciones elegidas; los montos se recalculan aquí. */
-function parseQuoteInput(value: unknown): QuoteInput | null {
+/**
+ * Reconstruye la cotización a partir de las opciones elegidas y del catálogo vigente;
+ * los montos se recalculan aquí.
+ */
+function parseQuoteInput(
+  value: unknown,
+  catalog: Catalog,
+): { pkg: ServicePackage; input: QuoteInput } | null {
   if (!value || typeof value !== "object") return null;
   const raw = value as Body;
-  const tier = parseTier(raw.tier);
+  const pkg = findPackage(catalog.packages, parseTier(raw.tier));
   const frequency = Object.keys(frequencies).find((f) => f === raw.frequency) as
     | Frequency
     | undefined;
-  if (!tier || !frequency || typeof raw.needsDesign !== "boolean") return null;
+  if (!pkg || !frequency || typeof raw.needsDesign !== "boolean") return null;
 
-  const terms = packageById[tier].financing.termMonths;
+  const terms = pkg.financing.termMonths;
   const months = typeof raw.months === "number" ? raw.months : NaN;
   if (terms && !terms.includes(months)) return null;
 
   const modules = Array.isArray(raw.modules)
     ? raw.modules.filter(
-        (id): id is ModuleId => typeof id === "string" && isSelectable(tier, id as ModuleId),
+        (id): id is ModuleId =>
+          typeof id === "string" && isSelectable(pkg, catalog.modules, id as ModuleId),
       )
     : [];
 
-  return { tier, needsDesign: raw.needsDesign, modules, months: terms ? months : 0, frequency };
+  return {
+    pkg,
+    input: { tier: pkg.id, needsDesign: raw.needsDesign, modules, months: terms ? months : 0, frequency },
+  };
+}
+
+/** Registra el lead en D1. Un error de base de datos nunca debe impedir el envío del correo. */
+async function saveLead(lead: NewLead): Promise<void> {
+  try {
+    await createLead(lead);
+  } catch (error) {
+    console.error("D1 (lead):", error);
+  }
 }
 
 function fail(status: number, error: string) {
@@ -72,6 +94,8 @@ export async function POST(request: Request) {
     const mensaje = text(body.mensaje, 5000);
     if (!nombre || !from || !mensaje) return fail(400, "Revisa los datos del formulario.");
 
+    await saveLead({ type: "contact", name: nombre, email: from, payload: { mensaje } });
+
     const { error } = await resend.emails.send({
       from: CONTACT_FROM_EMAIL,
       to: CONTACT_TO_EMAIL,
@@ -88,20 +112,31 @@ export async function POST(request: Request) {
 
   if (body.type === "quote") {
     const negocio = text(body.negocio, 120);
-    const input = parseQuoteInput(body.input);
-    if (!nombre || !negocio || !from || !input) {
+    const catalog = await getCatalog();
+    const quote = parseQuoteInput(body.input, catalog);
+    if (!nombre || !negocio || !from || !quote) {
       return fail(400, "Revisa los datos de la cotización.");
     }
 
-    const result = calculateQuote(input);
+    const { pkg, input } = quote;
+    const result = calculateQuote(pkg, catalog.modules, input);
     const contact = { nombre, negocio, email: from };
+
+    await saveLead({
+      type: "quote",
+      name: nombre,
+      email: from,
+      packageSlug: pkg.id,
+      estimatedTotal: result.total,
+      payload: { negocio, input, result },
+    });
 
     const { error } = await resend.emails.send({
       from: CONTACT_FROM_EMAIL,
       to: CONTACT_TO_EMAIL,
       replyTo: from,
       subject: `Cotización SilverWebs – ${negocio}`,
-      html: quoteEmailHtml(input, result, contact, { forClient: false }),
+      html: quoteEmailHtml(pkg, input, result, contact, { forClient: false }),
     });
     if (error) {
       console.error("Resend (cotización):", error);
@@ -114,7 +149,7 @@ export async function POST(request: Request) {
       to: from,
       replyTo: CONTACT_TO_EMAIL,
       subject: `Tu cotización con SilverWebs – ${negocio}`,
-      html: quoteEmailHtml(input, result, contact, { forClient: true }),
+      html: quoteEmailHtml(pkg, input, result, contact, { forClient: true }),
     });
     if (copy.error) console.error("Resend (copia al cliente):", copy.error);
 

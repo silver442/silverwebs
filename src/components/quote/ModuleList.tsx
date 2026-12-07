@@ -2,19 +2,15 @@
 
 import { useState } from "react";
 import { ArrowUpCircle, Check, ChevronDown, Lock } from "lucide-react";
-import { packageById } from "@/data/packages";
-import {
-  modulePrice,
-  quoteModules,
-  type ModuleId,
-  type OptionPrice,
-  type Tier,
-} from "@/data/quoteOptions";
+import type { ServicePackage } from "@/data/packages";
+import { modulePrice, type ModuleId, type OptionPrice, type Tier } from "@/data/quoteOptions";
+import { findPackage } from "@/lib/catalog";
 import { formatMXN } from "@/lib/format";
+import { useCatalog } from "@/components/CatalogProvider";
 import { Collapse } from "@/components/ui/Collapse";
 
 interface ModuleListProps {
-  tier: Tier;
+  pkg: ServicePackage;
   selected: ModuleId[];
   onToggle: (id: ModuleId) => void;
   onUpgrade: (tier: Tier) => void;
@@ -67,20 +63,26 @@ function IncludedModules({ labels }: { labels: string[] }) {
   );
 }
 
-export function ModuleList({ tier, selected, onToggle, onUpgrade }: ModuleListProps) {
-  const included = quoteModules.filter((m) => modulePrice(tier, m).kind === "included");
-  const extras = quoteModules.filter((m) => modulePrice(tier, m).kind !== "included");
+export function ModuleList({ pkg, selected, onToggle, onUpgrade }: ModuleListProps) {
+  const { packages, modules: quoteModules } = useCatalog();
+  const included = quoteModules.filter((m) => modulePrice(pkg, m).kind === "included");
+  const extras = quoteModules.filter((m) => modulePrice(pkg, m).kind !== "included");
 
   return (
     <>
       {included.length > 0 && <IncludedModules labels={included.map((m) => m.label)} />}
       <ul className="divide-y divide-slate-border/50">
         {extras.map((module) => {
-          const price = modulePrice(tier, module);
+          const basePrice = modulePrice(pkg, module);
+          const upgradePkg =
+            basePrice.kind === "locked" ? findPackage(packages, basePrice.upgradeTo) : undefined;
+          // Si el paquete al que habría que subir ya no está activo, el módulo no está disponible.
+          const price: OptionPrice =
+            basePrice.kind === "locked" && !upgradePkg ? { kind: "unavailable" } : basePrice;
           const isChecked = selected.includes(module.id);
           const isDisabled = price.kind !== "price";
 
-          if (price.kind === "locked") {
+          if (price.kind === "locked" && upgradePkg) {
             return (
               <li
                 key={module.id}
@@ -92,11 +94,11 @@ export function ModuleList({ tier, selected, onToggle, onUpgrade }: ModuleListPr
                 </span>
                 <button
                   type="button"
-                  onClick={() => onUpgrade(price.upgradeTo)}
+                  onClick={() => onUpgrade(upgradePkg.id)}
                   className="inline-flex items-center gap-1.5 rounded-lg border border-peach/60 px-3 py-1.5 text-xs font-semibold text-peach transition hover:bg-peach/10"
                 >
                   <ArrowUpCircle className="size-3.5" />
-                  Requiere {packageById[price.upgradeTo].name} – Subir
+                  Requiere {upgradePkg.name} – Subir
                 </button>
               </li>
             );

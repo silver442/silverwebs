@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { projects, upcomingProjects, type Project } from "@/data/portfolio";
+import { upcomingProjects, type CaseStudy, type Project } from "@/data/portfolio";
 import { PortfolioCarousel } from "@/components/PortfolioCarousel";
 import { ProjectCard, TagList } from "@/components/ProjectCard";
 import { LightStreaks } from "@/components/ui/LightStreaks";
@@ -35,7 +35,7 @@ function UpcomingCard({ project }: { project: Project }) {
   );
 }
 
-export function Portfolio() {
+export function Portfolio({ projects }: { projects: CaseStudy[] }) {
   return (
     <section id="proyectos" className="relative overflow-hidden py-20 sm:py-24 lg:py-28">
       <LightStreaks position="bottom-right" />

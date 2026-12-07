@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { niches } from "@/data/services";
+import { CatalogFromDb } from "@/components/CatalogFromDb";
 import { CatalogHeader } from "@/components/catalog/CatalogLayout";
 import { ServiceCatalog, ServiceCatalogFromParams } from "@/components/catalog/ServiceCatalog";
 import { JsonLd } from "@/components/JsonLd";
@@ -47,9 +48,11 @@ export default function ServiciosPage() {
           title="Soluciones web para cada giro"
           description="Filtra por tu giro, explora proyectos reales y cotiza el tuyo."
         />
-        {/* El fallback es el catálogo completo: el HTML prerenderizado ya lista todo. */}
+        {/* El fallback es el catálogo estático completo: el HTML prerenderizado ya lista todo. */}
         <Suspense fallback={<ServiceCatalog />}>
-          <ServiceCatalogFromParams />
+          <CatalogFromDb>
+            <ServiceCatalogFromParams />
+          </CatalogFromDb>
         </Suspense>
       </div>
     </main>
