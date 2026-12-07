@@ -16,7 +16,7 @@ import {
   type QuoteModule,
   type Tier,
 } from "@/data/quoteOptions";
-import { formatMXN } from "@/lib/format";
+import { paymentText, priceLabel } from "@/lib/packageText";
 import { getDb, parseJson } from "./client";
 
 interface PackageRow {
@@ -51,22 +51,14 @@ interface QuoteModuleRow {
   is_active: number;
 }
 
-/** Texto de la forma de pago, derivado del esquema de financiamiento. */
-function paymentText({ depositRate, termMonths }: Financing): string {
-  const deposit = Math.round(depositRate * 100);
-  if (!termMonths?.length) return `2 pagos: ${deposit}% anticipo / ${100 - deposit}% al entregar`;
-  const min = Math.min(...termMonths);
-  const max = Math.max(...termMonths);
-  const range = min === max ? `${min}` : `${min} a ${max}`;
-  return `${deposit}% anticipo y el resto en cuotas de ${range} ${max === 1 ? "mes" : "meses"}`;
-}
-
 function toPackage(row: PackageRow): ServicePackage | null {
   const category = categories.find((c) => c.id === row.category)?.id as PackageCategory | undefined;
   const financing = parseJson<Financing | null>(row.financing_json, null);
   if (!category || !financing || typeof financing.depositRate !== "number") return null;
 
   const delivery = parseJson<Partial<Delivery>>(row.phased_delivery_json, {});
+  const full = delivery.full || row.delivery_summary;
+  const termMonths = financing.termMonths?.length ? financing.termMonths : null;
   const priceSuffix = row.price_suffix || undefined;
   return {
     id: row.slug as PackageId,
@@ -76,13 +68,16 @@ function toPackage(row: PackageRow): ServicePackage | null {
     tagline: row.tagline,
     price: row.price,
     priceSuffix,
-    priceLabel: `${formatMXN(row.price)}${priceSuffix ?? ""}`,
+    priceLabel: priceLabel(row.price, priceSuffix),
     featuredOnHome: row.featured_on_home === 1,
     popular: row.popular === 1,
-    delivery: { launch: delivery.launch || undefined, full: delivery.full || row.delivery_summary },
+    delivery: { launch: delivery.launch || undefined, full },
     deliverySummary: row.delivery_summary,
     payment: paymentText(financing),
-    financing: { ...financing, termMonths: financing.termMonths?.length ? financing.termMonths : null },
+    // Con 2 pagos, el plazo mostrado es el de la entrega (el panel no guarda `fixedTermLabel`).
+    financing: termMonths
+      ? { depositRate: financing.depositRate, termMonths }
+      : { depositRate: financing.depositRate, termMonths, fixedTermLabel: financing.fixedTermLabel || full },
     designPrice:
       row.design_price === null ? { kind: "included" } : { kind: "price", amount: row.design_price },
     features: parseJson<string[]>(row.features_json, []),

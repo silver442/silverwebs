@@ -1,8 +1,4 @@
-import { cacheLife } from "next/cache";
-
-// Con Cache Components, `new Date()` debe ir dentro de un ámbito cacheado para prerenderizarse.
-export async function CurrentYear() {
-  "use cache";
-  cacheLife("days");
+/** Año actual (en páginas estáticas se fija al generar el build; el sitio se redespliega más de una vez al año). */
+export function CurrentYear() {
   return <>{new Date().getFullYear()}</>;
 }

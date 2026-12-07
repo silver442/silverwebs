@@ -5,10 +5,12 @@ const nextConfig: NextConfig = {
   /* config options here */
   // AGENTS.md vive fuera del proyecto (carpeta superior); evita que `next dev` lo regenere aquí.
   agentRules: false,
-  cacheComponents: true,
   // Cloudflare Workers (plan Free) no incluye el optimizador de imágenes de Next.
-  images: { unoptimized: true },
-  partialPrefetching: true,
+  images: {
+    unoptimized: true,
+    // Imágenes subidas desde /admin al bucket R2 (dominio de NEXT_PUBLIC_MEDIA_URL).
+    remotePatterns: [{ protocol: "https", hostname: "media.silverwebs.dev" }],
+  },
   experimental: {
     agentUpgrade: "security",
   },
